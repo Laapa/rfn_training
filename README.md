@@ -100,7 +100,7 @@ python main.py fake_config.json     конкретный файл настрое
 fake_server\start_fake_epics.bat
 python main.py fake_epics_config.json
 ```
-Пробой вручную: `python fake_server\spike_epics.py RF2`. Проверки — те же, что для Tango-фейка.
+Пробой вручную: `python fake_server\spike_epics.py RF2`. Выключить датчик вакуума (программа должна уйти в MANUAL с «Аварией», а не принять 0 за хороший вакуум): `python fake_server\gauge_epics.py RF2 off` / `on`. Проверки — те же, что для Tango-фейка.
 
 ## Сборка exe
 

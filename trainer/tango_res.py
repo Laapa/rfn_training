@@ -45,6 +45,16 @@ class TangoResonator:
             text = e.args[0].desc.strip().splitlines()[0] if e.args else str(e)   # первая строка
             raise IOError(text) from None
 
+    def _read(self, dev, *attrs):
+        """Прочитать атрибуты и отдать значения - только если им можно верить. Качество INVALID
+        (датчик выключен/сломан) -> IOError: для алгоритма это «нет связи», а не «вакуум 0 = идеальный»."""
+        values = []
+        for a in self._call(dev, "read_attributes", list(attrs)):
+            if a.quality == tango.AttrQuality.ATTR_INVALID or a.value is None:
+                raise IOError(f"{self.devices[dev]}/{a.name} недостоверен (INVALID): датчик выключен или неисправен")
+            values.append(a.value)
+        return values if len(values) > 1 else values[0]
+
     def model(self, dev, attr=None):
         """Полное имя устройства/атрибута для Taurus: model("mod", "Ucav") -> rf2/1e2/mod/Ucav."""
         name = self.devices[dev]
@@ -53,31 +63,29 @@ class TangoResonator:
     # --- то, чем пользуется алгоритм
     def read_vacuum(self):
         """Вакуум в Торр."""
-        v = self._call("cav", "read_attribute", "Vac").value
+        v = self._read("cav", "Vac")
         return v / self.vac_coeff if self.vac_is_current else v
 
     def read_ready(self):
         """«Готовность» модулятора (mod/ModSt)."""
-        return self._call("mod", "read_attribute", "ModSt").value
+        return self._read("mod", "ModSt")
 
     def read_setpoint(self):
-        return self._call("mod", "read_attribute", "UcavSetpoint").value
+        return self._read("mod", "UcavSetpoint")
 
     def set_voltage(self, kv):
         self._call("mod", "write_attribute", "UcavSetpoint", float(kv))
 
     def read_current(self):
-        return self._call("mod", "read_attribute", "IfidSetpoint").value
+        return self._read("mod", "IfidSetpoint")
 
     def set_current(self, a):
         self._call("mod", "write_attribute", "IfidSetpoint", float(a))
 
     # --- то, что показывает окно
     def read_measurements(self):
-        st, au, ai, u, i = (a.value for a in self._call(
-            "mod", "read_attributes", ["ModSt", "ModU", "ModI", "Ucav", "Ifid"]))
-        p_fwd, p_ref = (a.value for a in self._call(
-            "sspa", "read_attributes", ["SspaPforw", "SspaPrefl"]))
+        st, au, ai, u, i = self._read("mod", "ModSt", "ModU", "ModI", "Ucav", "Ifid")
+        p_fwd, p_ref = self._read("sspa", "SspaPforw", "SspaPrefl")
         vac = self.read_vacuum()
         state = self._call("mod", "state")
         return {

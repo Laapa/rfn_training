@@ -90,7 +90,19 @@ class Mod(Device):
 
 
 class Cav(Device):
-    Vac = attribute(dtype=float, unit="Torr", fget=lambda self: plant(self).sim.vacuum)
+    Vac = attribute(dtype=float, unit="Torr", fget=lambda self: Cav.vac(plant(self)))
+
+    @staticmethod
+    def vac(p):
+        """Вакуум; датчик выключен - 0 с качеством INVALID (как сделал бы настоящий device-сервер)."""
+        if p.gauge_off:
+            return 0.0, time.time(), tango.AttrQuality.ATTR_INVALID
+        return p.sim.vacuum
+
+    @command(dtype_in=bool)
+    def Gauge(self, on):
+        """Gauge(False) - выключить датчик вакуума, Gauge(True) - включить."""
+        plant(self).gauge(on)
 
     @command
     def Spike(self):

@@ -22,6 +22,7 @@ class Plant:
         self.u = 0.0           # реальное U на резонаторе
         self.on = True         # ВЧ включен
         self.tripped = False   # сработала блокировка
+        self.gauge_off = False # датчик вакуума выключен: стенд отдаёт 0 с пометкой «недостоверно»
         self.t = time.time()
         self.lock = threading.Lock()
 
@@ -57,6 +58,11 @@ class Plant:
     def spike(self):
         """Пробой вручную: вакуум резко хуже TRIP_TORR - сработает блокировка."""
         self.sim.vacuum += 1.5e-7
+
+    def gauge(self, on):
+        """Включить/выключить датчик вакуума (проверка: программа не должна принять 0 за хороший вакуум)."""
+        self.gauge_off = not on
+        print(f"  датчик вакуума {'включен' if on else 'ВЫКЛЮЧЕН (0, INVALID)'}")
 
     def ready(self):
         """«Готовность» (ModSt): ВЧ включено и блокировки нет."""

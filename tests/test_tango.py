@@ -2,7 +2,9 @@
 именами атрибутов и команд, что на стенде. Нужен только PyTango, база Tango не нужна.
 Запуск:  python -m tests.test_tango
 (переписывать не обязательно)"""
-from tango import AttrWriteType
+import time
+
+from tango import AttrWriteType, AttrQuality
 from tango.server import Device, attribute, command
 from tango.test_context import MultiDeviceTestContext
 
@@ -39,7 +41,13 @@ class Mod(Device):
 
 
 class Cav(Device):
-    Vac = attribute(dtype=float, fget=lambda self: 1e-9)
+    gauge_off = False
+    Vac = attribute(dtype=float,
+                    fget=lambda self: (0.0, time.time(), AttrQuality.ATTR_INVALID) if Cav.gauge_off else 1e-9)
+
+    @command(dtype_in=bool)
+    def GaugeOff(self, off):
+        Cav.gauge_off = off
 
 
 class Sspa(Device):
@@ -74,6 +82,18 @@ def main():
             tr.tick(t)
         assert res.read_setpoint() == 12 and tr.finished
         print("ok тренировка 10 -> 12 кВ через Tango")
+
+        # датчик вакуума выключен: 0 с качеством INVALID -> не вакуум, а ошибка -> MANUAL
+        tr2 = Trainer(res, Settings(low=10, high=20, step=0.5, response_delay=0), log=print)
+        res.set_voltage(10.0)
+        assert tr2.enable(50)
+        res._call("cav", "command_inout", "GaugeOff", True)
+        for t in range(51, 55):
+            tr2.tick(t)
+        assert tr2.state == MANUAL and "INVALID" in tr2.error and res.read_setpoint() == 10.0, tr2.error
+        res._call("cav", "command_inout", "GaugeOff", False)
+        assert res.read_vacuum() == 1e-9
+        print("ok датчик вакуума выключен (INVALID) -> MANUAL, уставку не тронули")
 
         res.set_voltage(11.0)
         tr.s.high = 20

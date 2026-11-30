@@ -3,6 +3,7 @@
 Те же резонаторы и та же «физика», что у Tango-фейка (fake_server/plant.py), только по EPICS:
 PV <prefix>:MOD:Ucav, <prefix>:CAV:Vac, ... (имена - как в trainer/epics_res.py по шаблону).
 Команда = записать 1: <prefix>:MOD:ModOn, ModOff, RstAll; <prefix>:CAV:Spike - пробой вручную.
+<prefix>:CAV:GaugeOff = 1 - «выключить датчик вакуума»: Vac = 0 с severity INVALID (как у настоящих IOC), 0 - включить.
 
 Запуск (в отдельном окне, держать открытым):
     python fake_server/fake_epics.py           3 резонатора RF2, RF3, RF4
@@ -18,6 +19,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 os.environ.setdefault("EPICS_CAS_INTF_ADDR_LIST", "127.0.0.1")    # только этот компьютер
 
+from caproto import AlarmSeverity, AlarmStatus                    # noqa: E402
 from caproto.server import PVGroup, pvproperty, run              # noqa: E402
 
 from fake_server.plant import Plant                               # noqa: E402
@@ -41,8 +43,11 @@ class FakeResonator(PVGroup):
     ModOn = pvproperty(value=0, name="MOD:ModOn")
     ModOff = pvproperty(value=0, name="MOD:ModOff")
     RstAll = pvproperty(value=0, name="MOD:RstAll")
-    Vac = pvproperty(value=1e-9, name="CAV:Vac", read_only=True, units="Torr", precision=2)
+    # alarm_group: своя тревога у вакуума (в caproto по умолчанию тревога общая на всю группу PV -
+    # пометка «вакуум недостоверен» испортила бы и напряжение, и лампы)
+    Vac = pvproperty(value=1e-9, name="CAV:Vac", read_only=True, units="Torr", precision=2, alarm_group="vac")
     Spike = pvproperty(value=0, name="CAV:Spike")
+    GaugeOff = pvproperty(value=0, name="CAV:GaugeOff")                 # 1 - датчик вакуума выключен
     SspaPforw = pvproperty(value=0.0, name="SSPA:SspaPforw", read_only=True, units="kW")
     SspaPrefl = pvproperty(value=0.0, name="SSPA:SspaPrefl", read_only=True, units="kW")
 
@@ -61,7 +66,12 @@ class FakeResonator(PVGroup):
         await self.Fault.write(int(p.tripped))
         await self.Ucav.write(p.u)
         await self.Ifid.write(p.i_set if p.on else 0.0)
-        await self.Vac.write(p.sim.vacuum)
+        # датчик выключен: число 0, но с пометкой «не верь мне» (пометку caproto ставит отдельно от значения)
+        await self.Vac.write(0.0 if p.gauge_off else p.sim.vacuum)
+        if p.gauge_off:
+            await self.Vac.alarm.write(severity=AlarmSeverity.INVALID_ALARM, status=AlarmStatus.COMM)
+        elif self.Vac.alarm.severity:
+            await self.Vac.alarm.write(severity=AlarmSeverity.NO_ALARM, status=AlarmStatus.NO_ALARM)
         await self.SspaPforw.write(p_fwd)
         await self.SspaPrefl.write(p_ref)
 
@@ -100,6 +110,11 @@ class FakeResonator(PVGroup):
         if value:
             self.plant.spike()
         return 0
+
+    @GaugeOff.putter
+    async def GaugeOff(self, instance, value):
+        self.plant.gauge(on=not value)
+        return value
 
 
 def write_config(prefixes):

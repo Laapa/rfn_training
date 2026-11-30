@@ -67,6 +67,28 @@ def main():
         assert all(w.snapshot and w.snapshot.m for w in workers), [w.snapshot for w in workers]
         print("ok три резонатора в трёх потоках одновременно")
 
+        # датчик вакуума выключили: IOC отдаёт 0 с пометкой INVALID. 0 - это «идеальный вакуум»,
+        # поверь программа ему - AUTO полез бы вверх вслепую. Должно быть «нет связи» -> MANUAL
+        res.set_voltage(0.0)
+        tr2 = Trainer(res, Settings(low=0, high=5, step=0.5, response_delay=0), log=print)
+        assert tr2.enable(200)
+        import epics
+        epics.caput("RF2:CAV:GaugeOff", 1, wait=True)
+        time.sleep(1.2)                      # скан фейка 0.5 с
+        try:
+            res.read_vacuum()
+            raise AssertionError("0 с INVALID нельзя принимать за вакуум")
+        except IOError as e:
+            assert "INVALID" in str(e), e
+        u0 = res.read_setpoint()
+        for t in range(201, 206):
+            tr2.tick(t)
+        assert tr2.state == MANUAL and "INVALID" in tr2.error and res.read_setpoint() == u0, (tr2.state, tr2.error)
+        epics.caput("RF2:CAV:GaugeOff", 0, wait=True)
+        time.sleep(1.2)
+        assert res.read_vacuum() > 0
+        print("ok датчик вакуума выключен (0, INVALID) -> «нет связи», MANUAL, уставку не тронули")
+
         res.set_voltage(0.5)
         assert tr.enable(100)
     finally:

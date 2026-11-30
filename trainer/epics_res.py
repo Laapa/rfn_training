@@ -23,6 +23,8 @@ import epics.ca
 #   - новые подключения к PV создаём по очереди (CREATE_LOCK). Чтение/запись уже подключённых - параллельно.
 CREATE_LOCK = threading.Lock()
 
+INVALID = 3   # severity INVALID_ALARM: IOC пометил значение как недостоверное
+
 # какой PV в каком «устройстве» (средняя часть имени по шаблону)
 DEVICE = {
     "ModSt": "MOD", "ModU": "MOD", "ModI": "MOD", "Ucav": "MOD", "Ifid": "MOD",
@@ -60,14 +62,19 @@ class EpicsResonator:
         return self.pvs[key]
 
     def _get(self, key):
-        """Прочитать PV. pyepics при обрыве не бросает ошибку, а молча отдаёт None - превращаем в IOError,
-        иначе алгоритм получил бы None вместо вакуума."""
-        value = self._pv(key).get(timeout=self.timeout, use_monitor=False)
-        if value is None:
+        """Прочитать PV вместе с пометкой тревоги (severity). Число отдаём, только если ему можно верить:
+          - нет ответа: pyepics молча отдаёт None -> IOError (иначе алгоритм получил бы None вместо вакуума);
+          - severity INVALID: IOC сам говорит «не верь этому числу» (датчик выключен/сломан, а значение
+            при этом может быть 0 = «идеальный вакуум»!) -> IOError. Для алгоритма это «нет связи»:
+            AUTO выключится, загорится «Авария». MINOR/MAJOR - обычные тревоги, число настоящее."""
+        data = self._pv(key).get_with_metadata(timeout=self.timeout, use_monitor=False, form="time")
+        if data is None or data.get("value") is None:
             self.connected = False
             raise IOError(f"нет ответа от PV {self.names[key]}")
         self.connected = True
-        return value
+        if data.get("severity") == INVALID:
+            raise IOError(f"PV {self.names[key]} недостоверен (INVALID): датчик выключен или неисправен")
+        return data["value"]
 
     def _put(self, key, value):
         """Записать в PV и дождаться подтверждения от IOC."""

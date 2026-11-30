@@ -243,6 +243,19 @@ dark_theme, u_max_kv, i_max_a, tango_host, vac_is_current, resonators[{name, typ
   создание PV под `CREATE_LOCK` + `use_initial_context()`. 8/8 прогонов без падения, тест в test_epics.
 - `main.py`: faulthandler -> `crash.log` рядом с программой (жёсткие падения больше не бесследны).
 
+## 8е. Недостоверные данные (30.11)
+
+- Опасность: датчик вакуума выключен -> стенд отдаёт 0 (= «идеальный вакуум») с пометкой «недостоверно»;
+  поверь программа числу - AUTO полез бы вверх вслепую. Логику не трогали - чинили переходники:
+  - `epics_res._get`: `get_with_metadata(form="time")`; severity INVALID (3) -> IOError «PV ... недостоверен (INVALID)»;
+  - `tango_res._read`: качество ATTR_INVALID или value None -> IOError (раньше было безопасно только случайно).
+  Для алгоритма это «нет связи»: MANUAL, «Авария» с причиной, уставку не трогает.
+- Фейки: `plant.gauge(on)`; EPICS `<prefix>:CAV:GaugeOff` (1/0), `fake_server/gauge_epics.py RF2 off|on`;
+  Tango `cav/Gauge(False|True)` (Vac с качеством INVALID).
+- Грабли caproto: severity в `write(value, severity=...)` молча игнорируется - ставить `pv.alarm.write(...)`;
+  тревога по умолчанию ОБЩАЯ на всю группу PV - у Vac `alarm_group="vac"`.
+- Проверено: test_epics, test_tango (новые проверки), окно на EPICS-фейке: AUTO -> GaugeOff -> MANUAL.
+
 ## 9. Что проверено / что нет
 
 **Проверено (у ассистента в Linux-контейнере, Python 3.12, PyTango 9.5.1 клиент, фейк на PyTango 10.3.2):**
