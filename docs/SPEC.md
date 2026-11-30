@@ -8,12 +8,11 @@
 | Папка | Что | Зависит от |
 |---|---|---|
 | `trainer/core.py` | алгоритм тренировки (автомат состояний) | ничего |
-| `trainer/sim.py`  | симулятор резонатора | ничего |
+| `trainer/epics_res.py` | резонатор через EPICS (Channel Access): PV `<prefix>:<MOD|CAV|SSPA>:<имя>` | pyepics |
 | `trainer/tango_res.py` | резонатор через Tango: `<prefix>/mod`, `cav`, `sspa` (prefix из config, напр. `rf2/1e2`) | PyTango 9.5.1 (стенд — Tango 9.3.4, ПК — Python 3.12) |
 | `gui/` | окно «Обзор» (таблица, галка = показать окно резонатора) + отдельное окно на каждый резонатор в пол-экрана | PyQt5, pyqtgraph |
 
 | `trainer/config.py`, `trainer/datafile.py` | настройки (training_config.json), запись .dat и журнала .log | ничего |
-| `fake_server/fake_rf.py` | фейковый стенд: mod/cav/sspa с «физикой», без базы Tango | PyTango |
 | `training.spec`, `build_exe.bat` | сборка Training.exe (PyInstaller) | PyInstaller |
 
 ## Алгоритм (решения)

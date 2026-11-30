@@ -13,7 +13,7 @@
 
 Нужные имена PV:
 
-| Что | В config (`"pv"`) | По умолчанию (фейк) | Тип |
+| Что | В config (`"pv"`) | По умолчанию (шаблон) | Тип |
 |---|---|---|---|
 | U измеренное | `Ucav` | `RF2:MOD:Ucav` | читаем |
 | I фидера измеренный | `Ifid` | `RF2:MOD:Ifid` | читаем |
@@ -67,13 +67,6 @@ python -c "import epics; print(epics.caget('ИМЯ:PV'))"
 1. Вписать адрес и имена в config.
 2. Запустить в **MANUAL**, сравнить цифры с панелями коллег.
 3. Совпало — AUTO в маленьком диапазоне (например, Umin 1, Umax 3, dU 0.2).
-
-## Проверить без стенда
-```
-fake_server\start_fake_epics.bat          (окно 1, держать открытым)
-python main.py fake_epics_config.json     (окно 2)
-python fake_server\spike_epics.py RF2     (пробой вручную)
-```
 
 ## Словарик
 | Слово | Значит |

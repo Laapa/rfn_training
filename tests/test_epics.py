@@ -1,10 +1,9 @@
-"""Проверка EpicsResonator на фейковом EPICS-стенде (fake_server/fake_epics.py, IOC на caproto).
-Нужны pyepics и caproto. Запуск:  python -m tests.test_epics
-(фейк поднимается на отдельном порту 5099 и только на 127.0.0.1 - сеть и настоящие IOC не задевает)"""
+"""Проверка EpicsResonator на минимальном тестовом IOC (tests/epics_ioc.py, caproto).
+Нужны pyepics и caproto (pip install caproto - только для проверок). Запуск:  python -m tests.test_epics
+(IOC поднимается на отдельном порту 5099 и только на 127.0.0.1 - сеть и настоящие IOC не задевает)"""
 import os
 import subprocess
 import sys
-import tempfile
 import time
 
 PORT = "5099"
@@ -15,7 +14,7 @@ from trainer.core import Trainer, Settings, MANUAL          # noqa: E402
 from trainer.epics_res import EpicsResonator, pv_names       # noqa: E402
 from trainer.worker import Worker                            # noqa: E402
 
-FAKE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "fake_server", "fake_epics.py")
+IOC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "epics_ioc.py")
 
 
 def main():
@@ -23,7 +22,7 @@ def main():
     assert pv_names("RF2", {"Vac": "X:Y"})["Vac"] == "X:Y"
     print("ok имена PV по шаблону и замены из config")
 
-    ioc = subprocess.Popen([sys.executable, FAKE, "3"], cwd=tempfile.mkdtemp(),
+    ioc = subprocess.Popen([sys.executable, IOC],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         res = EpicsResonator("RF2")
@@ -33,7 +32,6 @@ def main():
                 break
             except IOError:
                 time.sleep(0.5)
-        time.sleep(1)                        # первый скан физики
         m = res.read_measurements()
         assert m["ready"] and m["rf_on"] and not m["fault"] and m["agc_u"] and not m["agc_i"], m
         assert 0 < res.read_vacuum() < 1e-8
@@ -42,10 +40,8 @@ def main():
         res.set_current(2.5)
         assert res.read_current() == 2.5
         res.mod_off()
-        time.sleep(1)
         assert not res.read_ready()
         res.mod_on()
-        time.sleep(1)
         assert res.read_ready()
         res.reset_all()
         print("ok запись уставок и команды ModOn/ModOff/RstAll")
@@ -74,7 +70,6 @@ def main():
         assert tr2.enable(200)
         import epics
         epics.caput("RF2:CAV:GaugeOff", 1, wait=True)
-        time.sleep(1.2)                      # скан фейка 0.5 с
         try:
             res.read_vacuum()
             raise AssertionError("0 с INVALID нельзя принимать за вакуум")
@@ -85,7 +80,6 @@ def main():
             tr2.tick(t)
         assert tr2.state == MANUAL and "INVALID" in tr2.error and res.read_setpoint() == u0, (tr2.state, tr2.error)
         epics.caput("RF2:CAV:GaugeOff", 0, wait=True)
-        time.sleep(1.2)
         assert res.read_vacuum() > 0
         print("ok датчик вакуума выключен (0, INVALID) -> «нет связи», MANUAL, уставку не тронули")
 

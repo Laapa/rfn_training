@@ -256,6 +256,17 @@ dark_theme, u_max_kv, i_max_a, tango_host, vac_is_current, resonators[{name, typ
   тревога по умолчанию ОБЩАЯ на всю группу PV - у Vac `alarm_group="vac"`.
 - Проверено: test_epics, test_tango (новые проверки), окно на EPICS-фейке: AUTO -> GaugeOff -> MANUAL.
 
+## 8ж. Уборка перед продом (30.11)
+
+- По просьбе пользователя удалены фейки и симулятор: `fake_server/` (Tango- и EPICS-фейки, plant.py, bat-файлы,
+  spike/gauge), `trainer/sim.py` (тип "sim"), `run_sim.py`. Вернуть: `git checkout f2767e3 -- fake_server trainer/sim.py run_sim.py`.
+  Разделы ниже про фейки (§8, 8а–8е) - история, этих файлов больше нет.
+- `main.py`: неизвестный type -> ошибка (раньше молча симулятор). `config.load(path, kind="tango")`.
+- `Worker`: время всегда настоящее (убрано «ускорение» через tick_ms - было для симулятора, на стенде опасно).
+- Проверки остались: test_core (заглушка FakeResonator внутри), test_worker (заглушка SlowResonator),
+  test_tango (MultiDeviceTestContext), test_epics (минимальный IOC `tests/epics_ioc.py`, нужен caproto - только для тестов).
+- Смешивание проверено: Tango + EPICS + (тогда ещё) симулятор в одном config одновременно - работает.
+
 ## 9. Что проверено / что нет
 
 **Проверено (у ассистента в Linux-контейнере, Python 3.12, PyTango 9.5.1 клиент, фейк на PyTango 10.3.2):**

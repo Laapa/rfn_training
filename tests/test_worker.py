@@ -2,24 +2,47 @@
 import time
 
 from trainer.core import Trainer, Settings, MANUAL
-from trainer.sim import SimResonator
 from trainer.worker import Worker
 
 
-class SlowResonator(SimResonator):
-    """Как стенд, который перестал отвечать: каждый вызов висит, потом ошибка."""
+class SlowResonator:
+    """Заглушка резонатора для проверки. hang=True - как стенд, который перестал отвечать:
+    каждый вызов висит, потом ошибка."""
     hang = False
+
+    def __init__(self):
+        self.u, self.current = 10.0, 0.0
+
+    def read_vacuum(self):
+        return 1e-9
+
+    def read_setpoint(self):
+        return self.u
+
+    def set_voltage(self, kv):
+        self.u = kv
+
+    def read_current(self):
+        return self.current
+
+    def set_current(self, a):
+        self.current = a
+
+    def read_ready(self):
+        return True
+
+    def mod_off(self):
+        pass
 
     def read_measurements(self):
         if self.hang:
             time.sleep(2)
             raise IOError("TRANSIENT_ConnectFailed")
-        return super().read_measurements()
+        return {"u": self.u, "i": self.current, "ready": True}
 
 
 def main():
-    res = SlowResonator(seed=1)
-    res.set_voltage(10)
+    res = SlowResonator()
     tr = Trainer(res, Settings(low=10, high=12), log=lambda m: None)
     w = Worker(tr, 100)
     w.start()

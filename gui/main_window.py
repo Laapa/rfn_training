@@ -26,8 +26,8 @@ class MainWindow(QtWidgets.QMainWindow):
     def __init__(self, resonators, config, message=""):
         """resonators - список пар (имя, объект резонатора), config - из файла настроек."""
         super().__init__()
-        kinds = {r.get("type", "sim") for r in config["resonators"]}   # с чем работаем - в заголовок
-        names = {"tango": "Tango", "epics": "EPICS", "sim": "симулятор"}
+        kinds = {r["type"] for r in config["resonators"]}   # с чем работаем - в заголовок
+        names = {"tango": "Tango", "epics": "EPICS"}
         self.setWindowTitle("Тренировка резонаторов - обзор (" + " + ".join(names.get(k, k) for k in sorted(kinds)) + ")")
         self.config = config
 

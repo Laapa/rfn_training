@@ -29,15 +29,14 @@ class Worker(threading.Thread):
         self.tr = trainer
         self.period = tick_ms / 1000
         # Время алгоритма, с - по настоящим часам, а не по числу тиков: если тик задержался
-        # (Tango долго отвечал), dt и Timeout всё равно отсчитываются честно.
-        # tick_ms меньше 1000 ускоряет время (для симулятора): 200 -> в 5 раз быстрее.
-        self.speed = 1000 / tick_ms
+        # (Tango долго отвечал), dt и Timeout всё равно отсчитываются честно. tick_ms - только как часто
+        # опрашивать стенд, на длину dt и Timeout он не влияет.
         self.t0 = time.monotonic()
         self.actions = queue.Queue()
         self.snapshot = None
 
     def now(self):
-        return (time.monotonic() - self.t0) * self.speed
+        return time.monotonic() - self.t0
 
     def do(self, func, *args):
         self.actions.put((func, args))

@@ -2,7 +2,7 @@
     tango_config.json  - стенд через Tango      } при запуске программа спрашивает,
     epics_config.json  - стенд через EPICS (CA) } какой из них взять (main.py)
 Нет файла - создаём со значениями по умолчанию и резонаторами нужного типа.
-Другой файл можно указать при запуске (тогда без вопроса):  python main.py fake_config.json"""
+Другой файл можно указать при запуске (тогда без вопроса):  python main.py мой_стенд.json"""
 import json
 import os
 import sys
@@ -13,7 +13,7 @@ PATH = os.path.join(BASE, "training_config.json")
 STACK_FILES = {"tango": "tango_config.json", "epics": "epics_config.json"}   # выбор при запуске
 
 DEFAULTS = {
-    "tick_ms": 1000,        # 1 тик алгоритма = 1 с. Для симулятора можно 200 (в 5 раз быстрее)
+    "tick_ms": 1000,        # как часто опрашивать стенд и шагать алгоритмом, мс (dt и Timeout - всегда в настоящих секундах)
     "vac_coeff": 1500.0,    # Торр = ток насоса (А) / vac_coeff
     "r_sh": 3.19e6,         # шунтовое сопротивление, Ом (для U НО)
     "u_otr_max": 6.0,       # отражённая мощность выше этого - красным, кВт
@@ -26,25 +26,23 @@ DEFAULTS = {
     # (или широковещательный поиск в своей подсети)
     "epics_ca_addr_list": "",
     "vac_is_current": False,  # True, если cav/Vac отдаёт ток насоса (А), а не Торр
-    # type: "sim" - встроенный симулятор, "tango" - резонатор через Tango, "epics" - через EPICS.
+    # type: "tango" - резонатор через Tango, "epics" - через EPICS (в одном файле можно вперемешку).
     # Для epics: prefix - начало имён PV (RF2 -> RF2:MOD:Ucav ...), "pv": {...} - заменить отдельные имена
     # prefix: начало имени устройств, prefix/mod, prefix/cav, prefix/sspa (у резонаторов отличается цифрами)
-    # nodb: true - устройство без базы Tango (фейковый сервер fake_server/fake_rf.py)
     # settings: настройки окна (Low, High, пороги...) - программа сама сохраняет их сюда
     "resonators": [],       # см. RESONATORS
 }
 
 # резонаторы в новом файле настроек - по типу (префиксы rf3/rf4 и имена PV - пока догадка, поправить в файле)
 RESONATORS = {
-    "sim": [{"name": f"Резонатор {k}", "type": "sim"} for k in (2, 3, 4)],
     "tango": [{"name": f"Резонатор {k}", "type": "tango", "prefix": f"rf{k}/1e{k}"} for k in (2, 3, 4)],
     "epics": [{"name": f"Резонатор {k}", "type": "epics", "prefix": f"RF{k}"} for k in (2, 3, 4)],
 }
 
 
-def load(path=None, kind="sim"):
+def load(path=None, kind="tango"):
     """Возвращает (config, сообщение). path - другой файл настроек (необязательно);
-    kind - какие резонаторы записать, если файла ещё нет: "sim", "tango" или "epics"."""
+    kind - какие резонаторы записать, если файла ещё нет: "tango" или "epics"."""
     global PATH
     if path:
         PATH = os.path.abspath(path)

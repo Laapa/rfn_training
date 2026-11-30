@@ -1,4 +1,4 @@
-"""Резонатор через EPICS (Channel Access, библиотека pyepics). Снаружи - как TangoResonator и SimResonator.
+"""Резонатор через EPICS (Channel Access, библиотека pyepics). Снаружи - как TangoResonator.
 
 В EPICS нет «устройств с атрибутами и командами», есть только PV (process variable) - переменные с именами.
 Поэтому:

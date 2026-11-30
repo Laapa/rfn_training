@@ -1,7 +1,6 @@
 """Запуск программы.
     python main.py                      - спросит «Tango или EPICS?» и возьмёт tango_config.json / epics_config.json
-    python main.py fake_config.json     - другой файл настроек (например, для фейкового стенда)
-    python main.py fake_epics_config.json  - то же для EPICS-фейка
+    python main.py мой_стенд.json       - конкретный файл настроек, без вопроса
 """
 import faulthandler
 import os
@@ -14,11 +13,10 @@ from PyQt5 import QtWidgets, QtCore, QtGui
 from gui import style
 from gui.main_window import MainWindow
 from trainer import config as cfg
-from trainer.sim import SimResonator
 
 
 def make_resonators(config):
-    """Резонаторы из файла настроек: "sim" - симулятор, "tango" / "epics" - настоящий стенд."""
+    """Резонаторы из файла настроек: у каждого свой "type" - "tango" или "epics" (можно вперемешку)."""
     if config["tango_host"]:
         os.environ["TANGO_HOST"] = config["tango_host"]
     if config["epics_ca_addr_list"]:            # где искать IOC (до первого обращения к EPICS!)
@@ -28,16 +26,13 @@ def make_resonators(config):
     for i, item in enumerate(config["resonators"]):
         if item["type"] == "tango":
             from trainer.tango_res import TangoResonator   # PyTango нужен только для железа
-            res = TangoResonator(item["prefix"], config["vac_coeff"], config["vac_is_current"],
-                                 nodb=item.get("nodb", False))
+            res = TangoResonator(item["prefix"], config["vac_coeff"], config["vac_is_current"])
         elif item["type"] == "epics":
             from trainer.epics_res import EpicsResonator   # pyepics нужен только для EPICS
             res = EpicsResonator(item["prefix"], config["vac_coeff"], config["vac_is_current"],
                                  pv=item.get("pv"))
         else:
-            res = SimResonator(conditioned=14 + 3 * i, seed=i,         # каждый «грязный» по-своему
-                               vac_coeff=config["vac_coeff"], r_sh=config["r_sh"])
-            res.set_voltage(10.0)
+            raise ValueError(f'Резонатор «{item["name"]}»: неизвестный type "{item["type"]}" (нужен "tango" или "epics")')
         result.append((item["name"], res))
     return result
 
@@ -84,7 +79,7 @@ if __name__ == "__main__":
     app = QtWidgets.QApplication(sys.argv)
     app.setApplicationName("Тренировка резонаторов")
     app.setWindowIcon(QtGui.QIcon(style.app_icon()))
-    if len(sys.argv) > 1:                        # файл указан явно (например, фейк) - без вопроса
+    if len(sys.argv) > 1:                        # файл указан явно - без вопроса
         config, message = cfg.load(sys.argv[1])
     else:
         kind = choose_stack()

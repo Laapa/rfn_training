@@ -1,5 +1,5 @@
 """Показ значений и ламп: для настоящего резонатора (Tango) - виджеты Taurus, они сами читают
-атрибуты; для встроенного симулятора - обычные поля, их заполняет окно раз в тик.
+атрибуты; для EPICS - обычные поля, их заполняет окно раз в тик.
 Писать в устройство Taurus-виджеты не умеют - уставки и команды идут только через нашу логику."""
 import sys
 
@@ -17,7 +17,7 @@ except ImportError:                       # не установлен - пока
 
 
 def taurus_ok(res):
-    if not TAURUS or not hasattr(res, "model"):   # у TangoResonator есть имена атрибутов, у симулятора нет
+    if not TAURUS or not hasattr(res, "model"):   # у TangoResonator есть имена атрибутов для Taurus, у EPICS нет
         return False
     if getattr(sys, "frozen", False):     # в exe Taurus не видит свои папки - говорим ему явно
         from taurus import tauruscustomsettings
@@ -26,7 +26,7 @@ def taurus_ok(res):
 
 
 class ValueView(QtWidgets.QWidget):
-    """Значение атрибута. Tango -> TaurusLabel, симулятор -> поле, которое заполняет set()."""
+    """Значение атрибута. Tango -> TaurusLabel, EPICS -> поле, которое заполняет set()."""
     def __init__(self, res, dev, attr, fmt="{:.2f}"):
         super().__init__()
         lay = QtWidgets.QHBoxLayout(self)
@@ -59,7 +59,7 @@ class ValueView(QtWidgets.QWidget):
 
 
 class LedView(QtWidgets.QWidget):
-    """Лампа атрибута. Tango -> TaurusLed (для State - цвет по состоянию), симулятор -> наша лампа."""
+    """Лампа атрибута. Tango -> TaurusLed (для State - цвет по состоянию), EPICS -> наша лампа."""
     def __init__(self, res, dev, attr):
         super().__init__()
         lay = QtWidgets.QHBoxLayout(self)

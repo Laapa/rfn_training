@@ -368,7 +368,7 @@ class ResonatorPanel(QtWidgets.QWidget):
         if not auto and not self.worker.busy():
             tr.sync_direction(u_set)               # чтобы Start/Stop показывали правду
 
-        # --- значения (у симулятора; Taurus обновляет себя сам) и цвета
+        # --- значения (у EPICS; Taurus для Tango обновляет себя сам) и цвета
         v = self.values
         v["u"].set(f"{m['u']:.2f}")
         v["i"].set(f"{m['i']:.2f}")
@@ -378,7 +378,7 @@ class ResonatorPanel(QtWidgets.QWidget):
         v["vac"].color(vac_color(vac, s))
         v["p_ref"].color(style.color("red") if m["p_ref"] > self.cfg["u_otr_max"] else "")
 
-        # --- лампы (у симулятора; Taurus-лампы обновляются сами). «Авария» - всегда наша
+        # --- лампы (у EPICS; Taurus-лампы Tango обновляются сами). «Авария» - всегда наша
         self.leds["on"].set("green" if m["rf_on"] else "gray")
         self.leds["rdy"].set("green" if m["ready"] else "red")
         self.leds["agc_u"].set("green" if m["agc_u"] else "gray")
