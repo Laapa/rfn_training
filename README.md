@@ -93,7 +93,7 @@ python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ./build_linux.sh
 ```
 Результат — `dist/Training/Training` и архив `dist/Training-linux.tar.gz` (~85 МБ) с инструкцией
-`README_LINUX.txt` внутри. На целевой машине Python, Tango и EPICS не нужны; нужен Linux x86_64 с рабочим столом,
+`README_LINUX.txt` и памяткой `SETUP_STAND.txt` внутри. На целевой машине Python, Tango и EPICS не нужны; нужен Linux x86_64 с рабочим столом,
 glibc 2.17+ и библиотеки xcb для окон Qt (список — в `README_LINUX.txt`). Чтобы сборка шла на системах
 постарше, собирать «переносимым» Python (`uv python install 3.12`), а не системным Python новой системы.
 
