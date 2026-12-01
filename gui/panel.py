@@ -81,6 +81,8 @@ class ResonatorPanel(QtWidgets.QWidget):
     def __init__(self, name, trainer, config, item=None, read_only=False):
         """item - запись этого резонатора в файле настроек (туда сохраняются настройки окна)."""
         super().__init__()
+        # без PV уставки напряжения тренировать нечем - такой резонатор только для просмотра, без всякой галки
+        read_only = read_only or not getattr(trainer.res, "can_train", True)
         self.setWindowTitle(name + (" - только просмотр" if read_only else ""))
         self.read_only = read_only
         self.name = name

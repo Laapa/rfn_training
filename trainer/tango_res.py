@@ -24,6 +24,8 @@ class TangoResonator:
         self.read_only = False                  # «Только просмотр»: запись и команды - ошибка
         self.connected = True
 
+    can_train = True       # у Tango-резонатора уставка есть всегда (mod/UcavSetpoint)
+
     def _call(self, dev, method, *args):
         """Любое обращение к Tango: _call("mod", "read_attribute", "Ucav").
         Подключение к устройству - здесь же, при первой надобности: если стенд (или база Tango)

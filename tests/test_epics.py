@@ -100,9 +100,10 @@ def main():
         view = EpicsResonator(pv={"Ucav": "RF-MR:CAV15:LLRF-CavityVoltage:Mea",
                                   "Vac": "PS-SA7:RG1:RK2:IPC1_2-I:Mea"})
         m = view.read_measurements()
-        assert m["u"] == 130.0 and view.read_vacuum() == 2e-9, m
+        assert 100 <= m["u"] <= 160 and 0 < view.read_vacuum() < 1e-7, m     # тестовый IOC их плавно меняет
         assert m["i"] is None and m["ready"] is None and m["p_fwd"] is None and not m["fault"], m
         assert view.read_setpoint() is None and view.read_current() is None and view.read_ready()
+        assert not view.can_train and res.can_train     # без PV уставки - только просмотр
         try:
             view.set_voltage(1.0)
             raise AssertionError("без PV уставки запись невозможна")

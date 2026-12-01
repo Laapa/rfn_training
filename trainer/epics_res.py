@@ -88,6 +88,11 @@ class EpicsResonator:
             raise IOError(f"не записалось в PV {self.names[key]}")
         self.connected = True
 
+    @property
+    def can_train(self):
+        """Можно ли тренировать: без PV уставки напряжения автомату нечем двигать - только просмотр."""
+        return self._has("UcavSetpoint")
+
     def _has(self, key):
         return self.names.get(key) is not None
 
