@@ -108,7 +108,7 @@ fake_server/start_fake.bat, requirements_fake.txt   запуск фейка в .
 tests/test_core.py      20 проверок алгоритма (python -m tests.test_core)
 tests/test_tango.py     5 проверок TangoResonator на тестовых device-серверах без базы (MultiDeviceTestContext)
 run_sim.py              прогон алгоритма в консоли
-training.spec, build_exe.bat   PyInstaller → dist\Training\Training.exe (onedir, без консоли, иконка)
+training.spec, build_exe.bat, build_linux.sh   PyInstaller → dist/Training (Windows exe / Linux, onedir)
 tools/make_icon.py      рисует ui/app.ico (нужен Pillow)
 docs/EPICS_CHEATSHEET.md  шпаргалка по EPICS для пользователя (что узнать у коллег, config, «нет ответа от PV»)
 docs/SPEC.md            ТЗ и решения; docs/LEGACY_FEATURES.md — чек-лист функций старой программы
@@ -275,6 +275,20 @@ dark_theme, u_max_kv, i_max_a, tango_host, vac_is_current, resonators[{name, typ
   EPICS `_put` отказывает - IOError «только просмотр: запись в стенд запрещена».
 - Окно: скрыты кнопки Вкл/Выкл/Сброс, уставки U/I, блоки «Тренировка», «Вакуум», «Метод»; заголовки «только просмотр».
 - Проверено: test_tango/test_epics (запись отклонена, чтение работает), окно на tests/epics_ioc.py.
+
+## 8и. Сборка под Linux (01.12)
+
+- `build_linux.sh` + `README_LINUX.txt` (кладётся в сборку): PyInstaller по тому же `training.spec`, архив tar.gz.
+- `training.spec` облегчён для обеих систем: из Taurus выкинуты темы иконок rrze/large/test (TaurusLed берёт лампы
+  из icon/extra-icons; тема Tango оставлена только на Windows - Taurus ставит её не на Linux), из pyepics clibs -
+  только своя система (win64 / linux64). Taurus 91 -> 4 МБ, EPICS 15 -> 4 МБ.
+- Linux: из a.binaries убраны системные библиотеки сборочной машины (/usr/lib, /lib: X11, xcb, fontconfig, dbus,
+  libstdc++, krb5...) - иначе сборка на Ubuntu 24.04 требовала glibc 2.38. Теперь нужен glibc 2.17 (по пакетам).
+  Собирать «переносимым» Python (uv python install 3.12 - python-build-standalone).
+- Проверено (Linux, offscreen): собранная программа одновременно читала Tango (фейк из истории) и EPICS
+  (tests/epics_ioc.py), писала .dat. Итог 235 МБ, архив 84 МБ. Окна на настоящем X11 и на старых системах
+  не проверялись; Windows-сборку с новым spec не пересобирали.
+- На целевой системе нужны xcb-библиотеки Qt (libxcb-xinerama0 и др., см. README_LINUX.txt).
 
 ## 9. Что проверено / что нет
 
