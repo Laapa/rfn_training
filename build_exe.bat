@@ -23,6 +23,7 @@ if not exist .venv\Scripts\python.exe (
     pause
     exit /b 1
 )
+copy /y docs\SETUP_STAND.txt dist\Training\ >nul
 echo.
 echo Готово: dist\Training\Training.exe  (папку dist\Training можно копировать целиком)
 pause
