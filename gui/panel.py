@@ -47,6 +47,16 @@ THRESHOLDS = (("very_bad", "Vac2", "отказ", "orange"), ("bad", "Vac1", "с�
               ("good", "Vac0", "Good", "green"))
 
 
+def fmt(x, f="{:.2f}"):
+    """Число для окна; нет такой величины на стенде (None) - прочерк."""
+    return "—" if x is None else f.format(x)
+
+
+def nan(x):
+    """Для графика: нет значения - разрыв линии, а не ошибка."""
+    return math.nan if x is None else x
+
+
 def vac_color(vac, s):
     """Цвет значения вакуума ("" - обычный цвет текста)."""
     if vac >= s.very_bad:
@@ -203,8 +213,10 @@ class ResonatorPanel(QtWidgets.QWidget):
         self.plot_u = pg.PlotWidget(axisItems={"bottom": pg.DateAxisItem()})
         self.plot_u.setTitle("Ucav (kV)", color="y", size="10pt")
         self.plot_u.addLegend(offset=(10, 5))
-        self.curve_u = self.plot_u.plot(pen=pg.mkPen((255, 0, 0)), name="Ucav")
-        self.curve_u_set = self.plot_u.plot(pen=pg.mkPen("y", style=QtCore.Qt.DashLine), name="уставка")
+        # connect="finite": пропуски (нет PV на стенде, nan) - разрыв линии
+        self.curve_u = self.plot_u.plot(pen=pg.mkPen((255, 0, 0)), name="Ucav", connect="finite")
+        self.curve_u_set = self.plot_u.plot(pen=pg.mkPen("y", style=QtCore.Qt.DashLine), name="уставка",
+                                            connect="finite")
         self.plot_vac = pg.PlotWidget(axisItems={"bottom": pg.DateAxisItem(), "left": VacAxis("left")})
         self.plot_vac.setTitle("Vac (torr)", color="y", size="10pt")
         self.plot_vac.setLogMode(y=True)
@@ -370,32 +382,34 @@ class ResonatorPanel(QtWidgets.QWidget):
             self.add_log("Связь с устройством восстановлена")
             self.link_ok = True
         m, u_set, current = snap.m, snap.u_set, snap.current
-        self.u_text = f"{u_set:.2f}"
+        # напряжение для «Обзора» и V(U): уставка, а если PV уставки на стенде нет - измеренное
+        u_shown = u_set if u_set is not None else m["u"]
+        self.u_text = fmt(u_shown)
         vac = tr.vacuum
-        if not auto and not self.worker.busy():
+        if not auto and not self.worker.busy() and u_set is not None:
             tr.sync_direction(u_set)               # чтобы Start/Stop показывали правду
 
         # --- значения (у EPICS; Taurus для Tango обновляет себя сам) и цвета
         v = self.values
-        v["u"].set(f"{m['u']:.2f}")
-        v["i"].set(f"{m['i']:.2f}")
-        v["p_fwd"].set(f"{m['p_fwd']:.2f}")
-        v["p_ref"].set(f"{m['p_ref']:.2f}")
+        v["u"].set(fmt(m["u"]))
+        v["i"].set(fmt(m["i"]))
+        v["p_fwd"].set(fmt(m["p_fwd"]))
+        v["p_ref"].set(fmt(m["p_ref"]))
         v["vac"].set(f"{vac:.1e}")
         v["vac"].color(vac_color(vac, s))
-        v["p_ref"].color(style.color("red") if m["p_ref"] > self.cfg["u_otr_max"] else "")
+        v["p_ref"].color(style.color("red") if (m["p_ref"] or 0) > self.cfg["u_otr_max"] else "")
 
         # --- лампы (у EPICS; Taurus-лампы Tango обновляются сами). «Авария» - всегда наша
         self.leds["on"].set("green" if m["rf_on"] else "gray")
-        self.leds["rdy"].set("green" if m["ready"] else "red")
+        self.leds["rdy"].set("gray" if m["ready"] is None else "green" if m["ready"] else "red")
         self.leds["agc_u"].set("green" if m["agc_u"] else "gray")
         self.leds["agc_i"].set("green" if m["agc_i"] else "gray")
         self.set_alarm("Сработала блокировка (FAULT)" if m["fault"] else tr.error)
 
         # --- поля уставок показывают то, что реально стоит в устройстве (пока в них не печатают)
-        if not self.u_field.edit.hasFocus():
+        if not self.u_field.edit.hasFocus() and u_set is not None:
             self.u_field.set_value(u_set)
-        if not self.i_field.edit.hasFocus():
+        if not self.i_field.edit.hasFocus() and current is not None:
             self.i_field.set_value(current)
         b = self.method_buttons.get(s.sequence)    # Reverse мог поменять UP <-> DOWN
         if b and not b.isChecked():
@@ -413,15 +427,16 @@ class ResonatorPanel(QtWidgets.QWidget):
         # --- графики (ось X - реальное время)
         n = self.cfg["history_s"]
         self.t = (self.t + [time.time()])[-n:]
-        self.u_hist = (self.u_hist + [m["u"]])[-n:]
-        self.u_set_hist = (self.u_set_hist + [u_set])[-n:]
+        self.u_hist = (self.u_hist + [nan(m["u"])])[-n:]
+        self.u_set_hist = (self.u_set_hist + [nan(u_set)])[-n:]
         self.vac_hist = (self.vac_hist + [vac])[-n:]
         self.curve_u.setData(self.t, self.u_hist)
         self.curve_u_set.setData(self.t, self.u_set_hist)
         self.curve_vac.setData(self.t, self.vac_hist)
         for attr, line in self.lines.items():
             line.setValue(math.log10(getattr(s, attr)))   # в лог-режиме ось = log10
-        self.vac_u.add(u_set, vac)                # V(U) - за всё время работы программы
+        if u_shown is not None:
+            self.vac_u.add(u_shown, vac)          # V(U) - за всё время работы программы
 
     def command(self, func, cmd):
         """Команда устройству (выполняется в потоке-работнике). «Сброс» гасит и память об ошибке автомата."""

@@ -64,8 +64,28 @@ class Resonator(PVGroup):
         return value
 
 
+class StandLike(PVGroup):
+    """Как на СКИФ (данные от коллег): у резонатора только напряжение и вакуум, имена из разных систем."""
+    U14 = pvproperty(value=120.0, name="RF-MR:CAV14:LLRF-CavityVoltage:Mea", read_only=True)
+    U15 = pvproperty(value=130.0, name="RF-MR:CAV15:LLRF-CavityVoltage:Mea", read_only=True)
+    V12 = pvproperty(value=2e-9, name="PS-SA7:RG1:RK2:IPC1_2-I:Mea", read_only=True)
+    V33 = pvproperty(value=3e-9, name="PS-SA7:RG1:RK1:IPC3_3-I:Mea", read_only=True)
+
+    @U14.scan(period=0.5)
+    async def U14(self, instance, async_lib):
+        """Напряжение плавно ходит туда-обратно, вакуум хуже при большем напряжении - чтобы V(U) было что рисовать."""
+        import math
+        import time
+        k = (math.sin(time.time() / 5) + 1) / 2
+        await instance.write(100 + 50 * k)
+        await self.U15.write(110 + 40 * k)
+        await self.V12.write(1e-9 * (1 + 5 * k ** 2))
+        await self.V33.write(2e-9 * (1 + 3 * k ** 3))
+
+
 if __name__ == "__main__":
     pvdb = {}
     for p in ("RF2", "RF3", "RF4"):
         pvdb.update(Resonator(prefix=p + ":").pvdb)
+    pvdb.update(StandLike(prefix="").pvdb)
     run(pvdb, interfaces=["127.0.0.1"])

@@ -30,7 +30,7 @@ def make_resonators(config, read_only=False):
             res = TangoResonator(item["prefix"], config["vac_coeff"])
         elif item["type"] == "epics":
             from trainer.epics_res import EpicsResonator   # pyepics нужен только для EPICS
-            res = EpicsResonator(item["prefix"], config["vac_coeff"], pv=item.get("pv"))
+            res = EpicsResonator(item.get("prefix", ""), config["vac_coeff"], pv=item.get("pv"))
         else:
             raise ValueError(f'Резонатор «{item["name"]}»: неизвестный type "{item["type"]}" (нужен "tango" или "epics")')
         res.read_only = read_only

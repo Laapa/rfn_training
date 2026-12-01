@@ -35,9 +35,11 @@ class DataFile:
         self.log_file.flush()
 
     def write(self, m, vacuum, setpoint, current, mode):
+        """Строка в .dat. Величины, которых на стенде нет (None), пишутся как nan."""
         stamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        cols = [f"{m['u']:.1f}", f"{m['i']:.1f}", f"{m['pump_a']:7.1e}", f"{vacuum:8.2e}",
-                f"{m['p_fwd']:.2f}", f"{m['p_ref']:.2f}",
-                f"{setpoint:.2f}", f"{current:.2f}", mode]
+        f = lambda x, spec: "nan" if x is None else format(x, spec)
+        cols = [f(m["u"], ".1f"), f(m["i"], ".1f"), f(m["pump_a"], "7.1e"), f(vacuum, "8.2e"),
+                f(m["p_fwd"], ".2f"), f(m["p_ref"], ".2f"),
+                f(setpoint, ".2f"), f(current, ".2f"), mode]
         self.file.write(stamp + "\t" + "\t".join(cols) + "\n")
         self.file.flush()

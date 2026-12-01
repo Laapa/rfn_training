@@ -36,8 +36,10 @@ DEVICE = {
 
 
 def pv_names(prefix, overrides=None):
-    """Полные имена PV: по шаблону <prefix>:<устройство>:<имя> + замены из config."""
-    names = {key: f"{prefix}:{dev}:{key}" for key, dev in DEVICE.items()}
+    """Полные имена PV: по шаблону <prefix>:<устройство>:<имя> + замены из config.
+    Без prefix шаблона нет: есть только PV, перечисленные в "pv" (например, только Ucav и Vac -
+    для просмотра графиков). Обязателен только вакуум; чего нет - в окне прочерк."""
+    names = {key: (f"{prefix}:{dev}:{key}" if prefix else None) for key, dev in DEVICE.items()}
     names.update(overrides or {})
     return names
 
@@ -89,46 +91,62 @@ class EpicsResonator:
     def _has(self, key):
         return self.names.get(key) is not None
 
+    def _opt(self, key, kind=float):
+        """Необязательная величина: нет такого PV на стенде - None (в окне прочерк)."""
+        return kind(self._get(key)) if self._has(key) else None
+
+    def _need(self, key):
+        """Для записи PV обязателен: нет - понятная ошибка (например, уставка в режиме «только графики»)."""
+        if not self._has(key):
+            raise IOError(f"для «{key}» не задан PV в настройках - на этом стенде так нельзя")
+
     # --- то, чем пользуется алгоритм
     def read_vacuum(self):
         """Вакуум в Торр."""
         return float(self._get("Vac"))
 
     def read_ready(self):
-        """«Готовность» модулятора (ModSt)."""
-        return bool(self._get("ModSt"))
+        """«Готовность» модулятора (ModSt). Нет такого PV - считаем готовым (сигнала просто нет)."""
+        return bool(self._get("ModSt")) if self._has("ModSt") else True
 
     def read_setpoint(self):
-        return float(self._get("UcavSetpoint"))
+        """Уставка U; нет PV уставки - None."""
+        return self._opt("UcavSetpoint")
 
     def set_voltage(self, kv):
+        self._need("UcavSetpoint")
         self._put("UcavSetpoint", float(kv))
 
     def read_current(self):
-        return float(self._get("IfidSetpoint"))
+        return self._opt("IfidSetpoint")
 
     def set_current(self, a):
+        self._need("IfidSetpoint")
         self._put("IfidSetpoint", float(a))
 
     # --- то, что показывает окно
     def read_measurements(self):
-        ready = bool(self._get("ModSt"))
+        """Всё для окна. Чего нет на стенде (PV не задан) - None, в окне прочерк."""
+        ready = self._opt("ModSt", bool)
         vac = self.read_vacuum()
         return {
-            "rf_on": bool(self._get("RfOn")) if self._has("RfOn") else ready,   # лампа «Вкл»
-            "fault": bool(self._get("Fault")) if self._has("Fault") else False,  # для лампы «Авария»
-            "u": float(self._get("Ucav")), "i": float(self._get("Ifid")),
-            "p_fwd": float(self._get("SspaPforw")), "p_ref": float(self._get("SspaPrefl")),
-            "pump_a": vac * self.vac_coeff,       # ток насоса, А
-            "ready": ready, "agc_u": bool(self._get("ModU")), "agc_i": bool(self._get("ModI")),
+            "rf_on": self._opt("RfOn", bool) if self._has("RfOn") else ready,   # лампа «Вкл»
+            "fault": bool(self._opt("Fault", bool)),                            # для лампы «Авария»
+            "u": self._opt("Ucav"), "i": self._opt("Ifid"),
+            "p_fwd": self._opt("SspaPforw"), "p_ref": self._opt("SspaPrefl"),
+            "pump_a": vac * self.vac_coeff,       # ток насоса, А (колонка .dat)
+            "ready": ready, "agc_u": self._opt("ModU", bool), "agc_i": self._opt("ModI", bool),
         }
 
     # --- кнопки: команда = записать 1 в PV
     def reset_all(self):
+        self._need("RstAll")
         self._put("RstAll", 1)
 
     def mod_on(self):
+        self._need("ModOn")
         self._put("ModOn", 1)
 
     def mod_off(self):
+        self._need("ModOff")
         self._put("ModOff", 1)

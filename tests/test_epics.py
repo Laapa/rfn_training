@@ -96,6 +96,20 @@ def main():
         res.read_only = False
         print("ok только просмотр: чтение работает, запись запрещена")
 
+        # «Только графики», как на СКИФ: у резонатора только напряжение и вакуум, без prefix
+        view = EpicsResonator(pv={"Ucav": "RF-MR:CAV15:LLRF-CavityVoltage:Mea",
+                                  "Vac": "PS-SA7:RG1:RK2:IPC1_2-I:Mea"})
+        m = view.read_measurements()
+        assert m["u"] == 130.0 and view.read_vacuum() == 2e-9, m
+        assert m["i"] is None and m["ready"] is None and m["p_fwd"] is None and not m["fault"], m
+        assert view.read_setpoint() is None and view.read_current() is None and view.read_ready()
+        try:
+            view.set_voltage(1.0)
+            raise AssertionError("без PV уставки запись невозможна")
+        except IOError as e:
+            assert "не задан PV" in str(e), e
+        print("ok только напряжение и вакуум (как на СКИФ): читается, остального нет - None")
+
         res.set_voltage(0.5)
         assert tr.enable(100)
     finally:
