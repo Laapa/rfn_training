@@ -83,6 +83,19 @@ def main():
         assert res.read_vacuum() > 0
         print("ok датчик вакуума выключен (0, INVALID) -> «нет связи», MANUAL, уставку не тронули")
 
+        # «Только просмотр»: читать можно, любая запись - ошибка, в стенд ничего не уходит
+        u0 = res.read_setpoint()
+        res.read_only = True
+        for action in (lambda: res.set_voltage(u0 + 1), lambda: res.set_current(9), res.mod_off, res.reset_all):
+            try:
+                action()
+                raise AssertionError("в режиме просмотра запись должна быть запрещена")
+            except IOError as e:
+                assert "только просмотр" in str(e)
+        assert res.read_setpoint() == u0 and res.read_ready()
+        res.read_only = False
+        print("ok только просмотр: чтение работает, запись запрещена")
+
         res.set_voltage(0.5)
         assert tr.enable(100)
     finally:

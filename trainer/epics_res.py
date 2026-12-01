@@ -50,6 +50,7 @@ class EpicsResonator:
         self.timeout = timeout_s
         self.pvs = {}                           # подключаемся при первом обращении (как в TangoResonator)
         self.connected = True
+        self.read_only = False                  # «Только просмотр»: любая запись в стенд - ошибка
         if epics.ca.libca is None:              # один раз на программу (повторный вызов пересоздал бы контекст)
             epics.ca.initialize_libca()         # в главном потоке, до запуска работников
 
@@ -78,6 +79,8 @@ class EpicsResonator:
 
     def _put(self, key, value):
         """Записать в PV и дождаться подтверждения от IOC."""
+        if self.read_only:
+            raise IOError("только просмотр: запись в стенд запрещена")
         pv = self._pv(key)
         if not pv.wait_for_connection(timeout=self.timeout) or pv.put(value, wait=True, timeout=self.timeout) is None:
             self.connected = False

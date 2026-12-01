@@ -23,12 +23,13 @@ Qt = QtCore.Qt
 
 
 class MainWindow(QtWidgets.QMainWindow):
-    def __init__(self, resonators, config, message=""):
+    def __init__(self, resonators, config, message="", read_only=False):
         """resonators - список пар (имя, объект резонатора), config - из файла настроек."""
         super().__init__()
         kinds = {r["type"] for r in config["resonators"]}   # с чем работаем - в заголовок
         names = {"tango": "Tango", "epics": "EPICS"}
-        self.setWindowTitle("Тренировка резонаторов - обзор (" + " + ".join(names.get(k, k) for k in sorted(kinds)) + ")")
+        self.setWindowTitle("Тренировка резонаторов - обзор (" + " + ".join(names.get(k, k) for k in sorted(kinds))
+                            + (", ТОЛЬКО ПРОСМОТР" if read_only else "") + ")")
         self.config = config
 
         self.table = QtWidgets.QTableWidget(len(resonators), len(COLUMNS))
@@ -51,7 +52,7 @@ class MainWindow(QtWidgets.QMainWindow):
         for row, (name, res) in enumerate(resonators):
             item = config["resonators"][row]
             settings = load_settings(item.get("settings", {}), config["u_max_kv"])
-            self.panels.append(ResonatorPanel(name, Trainer(res, settings), config, item))
+            self.panels.append(ResonatorPanel(name, Trainer(res, settings), config, item, read_only))
             for col in range(len(COLUMNS)):          # ячейки создаём один раз
                 self.table.setItem(row, col, QtWidgets.QTableWidgetItem())
             first = self.table.item(row, 0)

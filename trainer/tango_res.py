@@ -22,6 +22,7 @@ class TangoResonator:
         self.vac_is_current = vac_is_current    # True, если Vac отдаёт ток насоса (А), а не Торр
         self.timeout_ms = timeout_ms
         self.proxies = {}                       # подключаемся при первом обращении (см. _call)
+        self.read_only = False                  # «Только просмотр»: запись и команды - ошибка
         self.connected = True
 
     def _call(self, dev, method, *args):
@@ -29,6 +30,8 @@ class TangoResonator:
         Подключение к устройству - здесь же, при первой надобности: если стенд (или база Tango)
         недоступен при запуске, программа всё равно откроется и будет пробовать снова каждый тик.
         Запоминаем, есть ли связь (для лампы «Авария» и сообщений)."""
+        if self.read_only and method in ("write_attribute", "command_inout"):
+            raise IOError("только просмотр: запись в стенд запрещена")
         try:
             proxy = self.proxies.get(dev)
             if proxy is None:

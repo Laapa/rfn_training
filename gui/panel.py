@@ -68,10 +68,11 @@ def group_box(title, layout):
 class ResonatorPanel(QtWidgets.QWidget):
     log_signal = QtCore.pyqtSignal(str)    # журнал из потока-работника -> в окно (Qt-виджеты - только из окна)
 
-    def __init__(self, name, trainer, config, item=None):
+    def __init__(self, name, trainer, config, item=None, read_only=False):
         """item - запись этого резонатора в файле настроек (туда сохраняются настройки окна)."""
         super().__init__()
-        self.setWindowTitle(name)
+        self.setWindowTitle(name + (" - только просмотр" if read_only else ""))
+        self.read_only = read_only
         self.name = name
         self.tr = trainer
         self.log_signal.connect(self.show_log)
@@ -106,6 +107,8 @@ class ResonatorPanel(QtWidgets.QWidget):
                                 ("Сброс", "RstAll", res.reset_all)):
             b = command_button(text, lambda f=func, c=cmd: self.worker.do(self.command, f, c), self.add_log)
             top.addWidget(b)
+            if read_only:
+                b.hide()
 
         # ========== Значения (+ уставки U и I под ними) ==========
         self.values = {}
@@ -124,9 +127,10 @@ class ResonatorPanel(QtWidgets.QWidget):
         self.i_field = StepField(0.0, "", self.on_manual_i, step=0.1, fmt="{:.2f}")
         self.u_field.setToolTip("Уставка U резонатора (ручной режим)")
         self.i_field.setToolTip("Уставка тока фидера - и в ручном, и в AUTO")
-        vals.addWidget(QtWidgets.QLabel("уставка U"), 2, 0)
+        u_label, i_label = QtWidgets.QLabel("уставка U"), QtWidgets.QLabel("уставка I")
+        vals.addWidget(u_label, 2, 0)
         vals.addWidget(self.u_field, 3, 0)
-        vals.addWidget(QtWidgets.QLabel("уставка I"), 2, 1)
+        vals.addWidget(i_label, 2, 1)
         vals.addWidget(self.i_field, 3, 1)
         vals.setColumnStretch(5, 1)                 # лишнее место - справа, а не между значениями
         box_vals = group_box("Значения", vals)
@@ -242,6 +246,9 @@ class ResonatorPanel(QtWidgets.QWidget):
         main = QtWidgets.QVBoxLayout(self)
         main.setContentsMargins(8, 6, 8, 4)
         main.setSpacing(6)
+        if read_only:      # «Только просмотр»: всё, чем можно что-то изменить, убираем - остаются значения и графики
+            for w in (u_label, i_label, self.u_field, self.i_field, self.box_train, box_vac, box_method):
+                w.hide()
         main.addLayout(top)
         main.addWidget(box_vals)
         main.addLayout(controls)
@@ -395,7 +402,7 @@ class ResonatorPanel(QtWidgets.QWidget):
             b.blockSignals(True)
             b.setChecked(True)
             b.blockSignals(False)
-        self.state_lbl.setText(("▲ " if tr.direction > 0 else "▼ ") + f"{tr.start:g} → {tr.stop:g} кВ · "
+        self.state_lbl.setText("Только просмотр" if self.read_only else ("▲ " if tr.direction > 0 else "▼ ") + f"{tr.start:g} → {tr.stop:g} кВ · "
                                + ("Пауза · " if auto and tr.paused else "")
                                + ("Нет готовности, ждём · " if auto and tr.not_ready else "")
                                + STATE_TEXT[tr.state])

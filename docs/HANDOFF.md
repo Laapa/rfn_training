@@ -267,6 +267,15 @@ dark_theme, u_max_kv, i_max_a, tango_host, vac_is_current, resonators[{name, typ
   test_tango (MultiDeviceTestContext), test_epics (минимальный IOC `tests/epics_ioc.py`, нужен caproto - только для тестов).
 - Смешивание проверено: Tango + EPICS + (тогда ещё) симулятор в одном config одновременно - работает.
 
+## 8з. «Только просмотр» (01.12)
+
+- Галка в окне запуска (`QMessageBox.setCheckBox`), `choose_stack()` -> (kind, read_only). Без ярлыков и без
+  поля в config (пользователь: «перегруз»; в config не пишем, чтобы не залипало).
+- `make_resonators(config, read_only)` -> `res.read_only`: Tango `_call` отказывает write_attribute/command_inout,
+  EPICS `_put` отказывает - IOError «только просмотр: запись в стенд запрещена».
+- Окно: скрыты кнопки Вкл/Выкл/Сброс, уставки U/I, блоки «Тренировка», «Вакуум», «Метод»; заголовки «только просмотр».
+- Проверено: test_tango/test_epics (запись отклонена, чтение работает), окно на tests/epics_ioc.py.
+
 ## 9. Что проверено / что нет
 
 **Проверено (у ассистента в Linux-контейнере, Python 3.12, PyTango 9.5.1 клиент, фейк на PyTango 10.3.2):**
