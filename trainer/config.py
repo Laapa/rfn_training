@@ -39,6 +39,21 @@ RESONATORS = {
 }
 
 
+def template(kind):
+    """Заготовка файла настроек с резонаторами нужного типа ("tango" или "epics")."""
+    return json.loads(json.dumps({**DEFAULTS, "resonators": RESONATORS[kind]}))   # копия, DEFAULTS не портим
+
+
+def write_templates(folder):
+    """Положить заготовки tango_config.json и epics_config.json в папку (если их там ещё нет).
+    Вызывается при сборке: так файлы есть сразу после распаковки, и их можно заполнить до первого запуска."""
+    for kind, name in STACK_FILES.items():
+        path = os.path.join(folder, name)
+        if not os.path.exists(path):
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(template(kind), f, indent=4, ensure_ascii=False)
+
+
 def load(path=None, kind="tango"):
     """Возвращает (config, сообщение). path - другой файл настроек (необязательно);
     kind - какие резонаторы записать, если файла ещё нет: "tango" или "epics"."""
@@ -50,7 +65,7 @@ def load(path=None, kind="tango"):
             config = {**DEFAULTS, **json.load(f)}      # новые параметры подтянутся из DEFAULTS
         message = f"Настройки прочитаны из {PATH}"
     else:
-        config = json.loads(json.dumps({**DEFAULTS, "resonators": RESONATORS[kind]}))   # копия
+        config = template(kind)
         with open(PATH, "w", encoding="utf-8") as f:
             json.dump(config, f, indent=4, ensure_ascii=False)
         message = f"Файл {PATH} не найден - создан с настройками по умолчанию"

@@ -295,6 +295,12 @@ dark_theme, u_max_kv, i_max_a, tango_host, vac_is_current, resonators[{name, typ
 - Пользователь: вакуум со стенда всегда в Торр. Убран переключатель `vac_is_current` (config, переходники, памятки).
   `vac_coeff` оставлен только для колонки «ток насоса» в .dat (формат как в старой программе).
 
+## 8л. Заготовки конфигов в сборке (01.12)
+
+- `config.write_templates(folder)` кладёт tango_config.json и epics_config.json (если их нет); build_linux.sh и
+  build_exe.bat вызывают её для dist/Training - пользователь заполняет конфиг ДО первого запуска.
+  `config.template(kind)` - общая заготовка (её же использует load, если файла нет).
+
 ## 9. Что проверено / что нет
 
 **Проверено (у ассистента в Linux-контейнере, Python 3.12, PyTango 9.5.1 клиент, фейк на PyTango 10.3.2):**
