@@ -1,22 +1,34 @@
-Тренировка резонаторов — Linux
+Тренировка резонаторов, версия для Linux
 
-ЗАПУСК
-    ./Training                   спросит «Tango или EPICS?» (и галка «Только просмотр»)
-    ./Training мой_стенд.json    конкретный файл настроек, без вопроса
-Папку Training копировать целиком. Python, Tango, EPICS ставить не нужно — всё внутри.
-Рядом с программой появятся tango_config.json / epics_config.json (настройки: адрес стенда,
-префиксы, имена PV — как их менять, см. SETUP_STAND.txt), папка data (записи .dat и журналы .log),
-error.log и crash.log при ошибках.
+Как запустить
+Папку Training можно положить куда угодно, главное чтобы в ней можно было создавать файлы
+(например, в домашнюю папку). Ничего дополнительно ставить не надо: Python, Tango и EPICS
+уже лежат внутри.
 
-ЧТО НУЖНО В СИСТЕМЕ
-Linux x86_64 с рабочим столом (X11), glibc 2.17 или новее. Для окон Qt нужны библиотеки xcb —
-на некоторых системах их нет по умолчанию. Debian / Ubuntu / Astra Linux:
-    sudo apt install libxcb-xinerama0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
-                     libxcb-render-util0 libxcb-xkb1 libxkbcommon-x11-0
-Если окно не открывается, запустите из терминала:  QT_DEBUG_PLUGINS=1 ./Training
-— в выводе будет видно, какой библиотеки не хватает.
+Запуск из терминала, находясь в папке Training:
+    ./Training
+Программа спросит, с чем работаем, Tango или EPICS. Если нужно только смотреть графики
+и ничего не менять на стенде, поставьте галку "Только просмотр".
 
-СЕТЬ
-Tango: адрес базы — "tango_host" в tango_config.json.
-EPICS (Channel Access): адрес IOC — "epics_ca_addr_list" в epics_config.json;
-брандмауэр должен пропускать UDP 5064, 5065.
+Можно сразу указать файл настроек, тогда вопроса не будет:
+    ./Training мой_стенд.json
+
+После первого запуска рядом с программой появятся:
+    tango_config.json или epics_config.json - настройки (как их править, написано в SETUP_STAND.txt)
+    data                                    - записи тренировок (.dat) и журналы (.log)
+    error.log, crash.log                    - сюда пишутся ошибки, если что-то пошло не так
+
+Если окно не открывается
+Скорее всего в системе не хватает библиотек для окон. На Debian, Ubuntu и Astra Linux
+они ставятся так:
+    sudo apt install libxcb-xinerama0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xkb1 libxkbcommon-x11-0
+Если не помогло, запустите так:
+    QT_DEBUG_PLUGINS=1 ./Training
+и посмотрите в выводе, чего именно не хватает.
+
+Нужен 64-битный Linux с рабочим столом. Совсем старые системы (до 2014 года) не подойдут.
+
+Сеть
+Для Tango в настройках указывается адрес базы Tango (tango_host),
+для EPICS - адрес IOC (epics_ca_addr_list).
+Для EPICS брандмауэр должен пропускать UDP-порты 5064 и 5065.
