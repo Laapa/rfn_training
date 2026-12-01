@@ -27,11 +27,10 @@ def make_resonators(config, read_only=False):
     for i, item in enumerate(config["resonators"]):
         if item["type"] == "tango":
             from trainer.tango_res import TangoResonator   # PyTango нужен только для железа
-            res = TangoResonator(item["prefix"], config["vac_coeff"], config["vac_is_current"])
+            res = TangoResonator(item["prefix"], config["vac_coeff"])
         elif item["type"] == "epics":
             from trainer.epics_res import EpicsResonator   # pyepics нужен только для EPICS
-            res = EpicsResonator(item["prefix"], config["vac_coeff"], config["vac_is_current"],
-                                 pv=item.get("pv"))
+            res = EpicsResonator(item["prefix"], config["vac_coeff"], pv=item.get("pv"))
         else:
             raise ValueError(f'Резонатор «{item["name"]}»: неизвестный type "{item["type"]}" (нужен "tango" или "epics")')
         res.read_only = read_only

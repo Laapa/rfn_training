@@ -43,10 +43,9 @@ def pv_names(prefix, overrides=None):
 
 
 class EpicsResonator:
-    def __init__(self, prefix="", vac_coeff=1500.0, vac_is_current=False, timeout_s=1.0, pv=None):
+    def __init__(self, prefix="", vac_coeff=1500.0, timeout_s=1.0, pv=None):
         self.names = pv_names(prefix, pv)
-        self.vac_coeff = vac_coeff
-        self.vac_is_current = vac_is_current    # True, если Vac отдаёт ток насоса (А), а не Торр
+        self.vac_coeff = vac_coeff              # только для колонки «ток насоса» в .dat (как в старой программе)
         self.timeout = timeout_s
         self.pvs = {}                           # подключаемся при первом обращении (как в TangoResonator)
         self.connected = True
@@ -93,8 +92,7 @@ class EpicsResonator:
     # --- то, чем пользуется алгоритм
     def read_vacuum(self):
         """Вакуум в Торр."""
-        v = float(self._get("Vac"))
-        return v / self.vac_coeff if self.vac_is_current else v
+        return float(self._get("Vac"))
 
     def read_ready(self):
         """«Готовность» модулятора (ModSt)."""

@@ -12,14 +12,13 @@ import tango
 
 
 class TangoResonator:
-    def __init__(self, prefix="", vac_coeff=1500.0, vac_is_current=False, timeout_ms=1000,
+    def __init__(self, prefix="", vac_coeff=1500.0, timeout_ms=1000,
                  devices=None):
         """devices - явные адреса {"mod": ..., "cav": ..., "sspa": ...} (для тестов);
         обычно не нужен: адреса строятся из prefix."""
         devices = devices or {d: f"{prefix}/{d}" for d in ("mod", "cav", "sspa")}
         self.devices = devices
-        self.vac_coeff = vac_coeff
-        self.vac_is_current = vac_is_current    # True, если Vac отдаёт ток насоса (А), а не Торр
+        self.vac_coeff = vac_coeff              # только для колонки «ток насоса» в .dat (как в старой программе)
         self.timeout_ms = timeout_ms
         self.proxies = {}                       # подключаемся при первом обращении (см. _call)
         self.read_only = False                  # «Только просмотр»: запись и команды - ошибка
@@ -64,8 +63,7 @@ class TangoResonator:
     # --- то, чем пользуется алгоритм
     def read_vacuum(self):
         """Вакуум в Торр."""
-        v = self._read("cav", "Vac")
-        return v / self.vac_coeff if self.vac_is_current else v
+        return self._read("cav", "Vac")
 
     def read_ready(self):
         """«Готовность» модулятора (mod/ModSt)."""
