@@ -1,4 +1,3 @@
-"""Мелкие элементы интерфейса: лампочка, поле [−][значение][+], картинки методов."""
 import math
 
 from PyQt5 import QtWidgets, QtCore, QtGui
@@ -9,7 +8,6 @@ MONO = QtGui.QFont("Consolas", 11)
 
 
 class Lamp(QtWidgets.QLabel):
-    """Лампочка: цветной кружок. set("green" / "red" / "gray" / "blue")."""
     def __init__(self):
         super().__init__()
         self.setFixedSize(16, 16)
@@ -20,9 +18,6 @@ class Lamp(QtWidgets.QLabel):
 
 
 class StepField(QtWidgets.QWidget):
-    """Поле [−] значение [+] (как TaurusValueSpinBox на эскизе).
-    Enter или −/+ -> on_change(новое значение); если on_change вернул False - значение откатывается.
-    log_step=True - шаг «по второй значащей цифре» (для вакуума: 2.0e-09 -> 2.1e-09)."""
     def __init__(self, value, unit, on_change, step=1.0, fmt="{:g}", log_step=False, width=80):
         super().__init__()
         self.on_change, self.step, self.fmt, self.log_step = on_change, step, fmt, log_step
@@ -37,7 +32,7 @@ class StepField(QtWidgets.QWidget):
         for sign, text in ((-1, "−"), (+1, "+")):
             b = QtWidgets.QPushButton(text)
             b.setFixedSize(24, 22)
-            b.setAutoRepeat(True)                    # зажал - листает
+            b.setAutoRepeat(True)
             b.clicked.connect(lambda _, k=sign: self.nudge(k))
             lay.addWidget(b)
             if sign < 0:
@@ -46,7 +41,7 @@ class StepField(QtWidgets.QWidget):
             lay.addWidget(QtWidgets.QLabel(unit))
         self.set_value(value)
 
-    def set_value(self, value):      # показать значение, ничего не применяя
+    def set_value(self, value):
         self.value = value
         self.edit.setText(self.fmt.format(value))
 
@@ -64,15 +59,14 @@ class StepField(QtWidgets.QWidget):
             self.set_value(self.value)
 
     def apply(self, value):
-        value = float(f"{max(value, 0.0):.6g}")      # без хвостов вида 0.30000000000000004
+        value = float(f"{max(value, 0.0):.6g}")
         if self.on_change(value) is False:
-            self.set_value(self.value)               # не приняли - вернуть старое
+            self.set_value(self.value)
         else:
             self.set_value(value)
 
 
 def method_icon(kind, w=44, h=20):
-    """Картинка метода тренировки (как на эскизе): вверх, вниз, туда-обратно, пила."""
     shapes = {"up": [(0, 1), (1, 0)], "down": [(0, 0), (1, 1)],
               "zone": [(0, 1), (0.5, 0), (1, 1)],
               "saw": [(0, 1), (0.45, 0), (0.45, 1), (0.9, 0), (0.9, 1)]}

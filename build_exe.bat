@@ -1,7 +1,5 @@
 @echo off
 chcp 65001 >nul
-rem Сборка Training.exe (Windows). Результат: dist\Training\Training.exe
-rem Собирается тем же окружением .venv, в котором работает программа (python main.py).
 cd /d "%~dp0"
 if not exist .venv\Scripts\python.exe (
     echo Нет окружения .venv. Сначала:  py -3.12 -m venv .venv  и  .venv\Scripts\pip install -r requirements.txt

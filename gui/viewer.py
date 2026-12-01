@@ -1,5 +1,3 @@
-"""Окно «Просмотр записи»: открыть сохранённый .dat и посмотреть графики (как «Смотрелки» в старой программе).
-Три графика по времени, у каждого своя величина; рядом - журнал событий этой сессии (.log)."""
 import os
 from datetime import datetime
 
@@ -8,16 +6,14 @@ from PyQt5 import QtWidgets, QtCore, QtGui
 
 from gui.vac_u import VacAxis
 
-# колонки .dat после даты и времени (см. trainer/datafile.py); log - рисовать в лог-шкале
 COLUMNS = [("u", "U резонатора, кВ", False), ("i", "I фидера, А", False),
            ("pump", "I насоса, А", True), ("vac", "Вакуум, Торр", True),
            ("p_fwd", "Падающая, кВт", False), ("p_ref", "Отражённая, кВт", False),
            ("u_set", "U уставка, кВ", False), ("i_set", "I уставка, А", False)]
-DEFAULT = ["u", "vac", "p_ref"]       # что показать на трёх графиках сразу после открытия
+DEFAULT = ["u", "vac", "p_ref"]
 
 
 def read_dat(path):
-    """Прочитать .dat -> (время [с], {колонка: [значения]}, режим [AUTO/MANUAL]). Кривые строки пропускаем."""
     t, data, mode = [], {key: [] for key, _, _ in COLUMNS}, []
     with open(path, encoding="utf-8") as f:
         for line in f:
@@ -51,7 +47,6 @@ class FileViewer(QtWidgets.QWidget):
         top.addWidget(open_btn)
         top.addWidget(self.info, stretch=1)
 
-        # три графика, у каждого - выбор величины
         self.plots, self.combos, self.curves = [], [], []
         plots_box = QtWidgets.QVBoxLayout()
         for k in range(3):
@@ -65,7 +60,7 @@ class FileViewer(QtWidgets.QWidget):
             plot.setClipToView(True)
             plot.setDownsampling(auto=True)
             if self.plots:
-                plot.setXLink(self.plots[0])          # зум по времени - на всех графиках сразу
+                plot.setXLink(self.plots[0])
             self.curves.append(plot.plot(pen=pg.mkPen((255, 0, 0))))
             row = QtWidgets.QHBoxLayout()
             row.addWidget(QtWidgets.QLabel(f"График {k + 1}:"))
@@ -76,12 +71,12 @@ class FileViewer(QtWidgets.QWidget):
             self.plots.append(plot)
             self.combos.append(combo)
 
-        self.log_view = QtWidgets.QPlainTextEdit()      # журнал событий сессии
+        self.log_view = QtWidgets.QPlainTextEdit()
         self.log_view.setReadOnly(True)
         self.log_view.setLineWrapMode(QtWidgets.QPlainTextEdit.NoWrap)
         self.log_view.setFont(QtGui.QFont("Consolas", 9))
-        self.log_view.cursorPositionChanged.connect(self.mark_event)   # щелчок по строке
-        self.markers = []                               # вертикальные линии «момент события»
+        self.log_view.cursorPositionChanged.connect(self.mark_event)
+        self.markers = []
         for plot in self.plots:
             line = pg.InfiniteLine(angle=90, pen=pg.mkPen("c", width=1.5))
             line.hide()
@@ -139,7 +134,7 @@ class FileViewer(QtWidgets.QWidget):
         plot = self.plots[n]
         plot.setLogMode(y=log)
         y = self.data.get(key, [])
-        if log:                                  # в лог-шкале нули и минусы не рисуются
+        if log:
             pairs = [(t, v) for t, v in zip(self.t, y) if v > 0]
             self.curves[n].setData([p[0] for p in pairs], [p[1] for p in pairs])
         else:
@@ -147,7 +142,6 @@ class FileViewer(QtWidgets.QWidget):
         plot.enableAutoRange(axis="y")
 
     def mark_event(self):
-        """Щелчок по строке журнала - вертикальная линия на всех графиках в этот момент."""
         line = self.log_view.textCursor().block().text()
         try:
             t = datetime.strptime(line[:19], "%Y-%m-%d %H:%M:%S").timestamp()
