@@ -36,12 +36,12 @@ DEFAULTS = {
 RESONATORS = {
     "tango": [{"name": f"Резонатор {k}", "type": "tango", "prefix": f"rf{k}/1e{k}"} for k in (2, 3, 4)],
     # EPICS - СКИФ, данные от коллег (01.12): пока только напряжение и вакуум -> окна в режиме просмотра.
-    # CAV15 у cav14 и CAV14 у cav15 - так прислали (уточнить, не перепутано ли). Вакуум IPC...-I - похоже ток насоса.
+    # Номера CAV в первом письме были перепутаны - исправлено (cav14 -> CAV14). Вакуум IPC...-I - похоже ток насоса.
     "epics": [
         {"name": "cav14", "type": "epics",
-         "pv": {"Ucav": "RF-MR:CAV15:LLRF-CavityVoltage:Mea", "Vac": "PS-SA7:RG1:RK2:IPC1_2-I:Mea"}},
+         "pv": {"Ucav": "RF-MR:CAV14:LLRF-CavityVoltage:Mea", "Vac": "PS-SA7:RG1:RK2:IPC1_2-I:Mea"}},
         {"name": "cav15", "type": "epics",
-         "pv": {"Ucav": "RF-MR:CAV14:LLRF-CavityVoltage:Mea", "Vac": "PS-SA7:RG1:RK1:IPC3_3-I:Mea"}},
+         "pv": {"Ucav": "RF-MR:CAV15:LLRF-CavityVoltage:Mea", "Vac": "PS-SA7:RG1:RK1:IPC3_3-I:Mea"}},
     ],
 }
 

@@ -307,7 +307,8 @@ dark_theme, u_max_kv, i_max_a, tango_host, vac_is_current, resonators[{name, typ
   cav14: U `RF-MR:CAV15:LLRF-CavityVoltage:Mea`, вакуум `PS-SA7:RG1:RK2:IPC1_2-I:Mea`;
   cav15: U `RF-MR:CAV14:LLRF-CavityVoltage:Mea`, вакуум `PS-SA7:RG1:RK1:IPC3_3-I:Mea`.
   Задача пользователя - только смотреть графики вакуума от напряжения.
-- Не выяснено: CAV14/CAV15 перекрещены (опечатка?); `IPC..-I` - похоже ток ионного насоса (А), а не Торр
+- CAV14/CAV15 в письме были перепутаны (подтвердил пользователь) - исправлено: cav14 -> CAV14 + IPC1_2, cav15 -> CAV15 + IPC3_3.
+- Не выяснено: `IPC..-I` - похоже ток ионного насоса (А), а не Торр
   (если так - вернуть пересчёт или найти PV давления); единицы CavityVoltage (кВ/В); адрес IOC; сколько резонаторов.
 - Сделано: EPICS-резонатор без prefix - только PV из "pv"; отсутствующие PV -> None (в окне «—», в .dat nan,
   на графиках разрыв); запись в отсутствующий PV - понятная ошибка; read_ready без PV -> True;

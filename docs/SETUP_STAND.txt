@@ -50,9 +50,9 @@ name - название резонатора.
     "epics_ca_addr_list": "адрес IOC",
     "resonators": [
         {"name": "cav14", "type": "epics",
-         "pv": {"Ucav": "RF-MR:CAV15:LLRF-CavityVoltage:Mea", "Vac": "PS-SA7:RG1:RK2:IPC1_2-I:Mea"}},
+         "pv": {"Ucav": "RF-MR:CAV14:LLRF-CavityVoltage:Mea", "Vac": "PS-SA7:RG1:RK2:IPC1_2-I:Mea"}},
         {"name": "cav15", "type": "epics",
-         "pv": {"Ucav": "RF-MR:CAV14:LLRF-CavityVoltage:Mea", "Vac": "PS-SA7:RG1:RK1:IPC3_3-I:Mea"}}
+         "pv": {"Ucav": "RF-MR:CAV15:LLRF-CavityVoltage:Mea", "Vac": "PS-SA7:RG1:RK1:IPC3_3-I:Mea"}}
     ]
 Остальные величины в окне будут прочерком. Пока нет PV уставки напряжения, окно резонатора само
 открывается в режиме просмотра (тренировать нечем). Когда коллеги дадут PV уставки, добавьте его
