@@ -1,5 +1,4 @@
-"""Проверки алгоритма. Запуск:  python -m tests.test_core
-(переписывать не обязательно - это моя страховка, что алгоритм работает по README)"""
+"""Проверки алгоритма тренировки. Запуск:  python -m tests.test_core"""
 from trainer.core import Trainer, Settings, DOWN, ZONE, SAW, MANUAL, DELAY, WAIT_GOOD, BACKOFF
 
 GOOD, GRAY, BAD, VERY_BAD = 1e-9, 3e-9, 6e-9, 2e-8

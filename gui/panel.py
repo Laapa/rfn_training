@@ -362,7 +362,7 @@ class ResonatorPanel(QtWidgets.QWidget):
         if not self.worker.busy() and self.toggle.isChecked() != auto:   # галка = состояние автомата
             self.toggle.setChecked(auto)
             if not auto and tr.finished:
-                fanfare(self.cfg["data_dir"])       # дошли до Stop - фанфары (README, п.5)
+                fanfare(self.cfg["data_dir"])       # дошли до Stop - фанфары
                 tr.finished = False
 
         snap = self.worker.snapshot

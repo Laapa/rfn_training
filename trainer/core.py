@@ -143,13 +143,13 @@ class Trainer:
                 self.t_mark = now
             return
 
-        if self.state == WAIT_GOOD:  # п.1: ждём именно Good
+        if self.state == WAIT_GOOD:  # ждём именно Good
             if vac <= s.good:
                 self.state = DELAY
                 self.t_mark = now
             return
 
-        # DELAY, п.2: отсчитываем Response Delay; если стало Bad - отсчёт сначала
+        # DELAY: отсчитываем Response Delay; если стало Bad - отсчёт сначала
         if vac >= s.bad:
             self.state = WAIT_GOOD
         elif now - self.t_mark >= s.response_delay and not self.paused:
@@ -221,13 +221,13 @@ class Trainer:
 
     def _at_stop(self):
         if self.s.sequence == ZONE:
-            self.direction = -self.direction       # п.6
+            self.direction = -self.direction       # разворот на краю
             self.log(f"ZONE: разворот, теперь Stop {self.stop} кВ")
         elif self.s.sequence == SAW:
             self.res.set_voltage(self.start)       # резко вниз, дальше снова вверх
             self.log(f"Пила: сброс -> {self.start:g} кВ")
         else:
-            self.finished = True                   # п.5
+            self.finished = True                   # дошли - фанфары и MANUAL
             self.log("Дошли до Stop")
             self.disable()
 
