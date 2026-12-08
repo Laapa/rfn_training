@@ -1,3 +1,6 @@
+"""Главное окно «Обзор»: таблица всех резонаторов.
+Галка в первом столбце открывает/закрывает отдельное окно резонатора.
+Закрытое окно не останавливает тренировку - она идёт, пока работает программа."""
 from PyQt5 import QtWidgets, QtCore, QtGui
 
 from trainer.core import Trainer, Settings, MANUAL
@@ -6,11 +9,12 @@ from gui.panel import ResonatorPanel, STATE_TEXT, vac_color
 from gui.viewer import FileViewer
 
 def load_settings(saved, u_limit):
+    """Настройки резонатора, сохранённые в прошлый раз. Если там ерунда - по умолчанию."""
     known = {k: v for k, v in saved.items() if k in Settings.__dataclass_fields__ and k != "u_limit"}
     try:
         settings = Settings(**known, u_limit=u_limit)
         return Settings(u_limit=u_limit) if settings.check() else settings
-    except TypeError:
+    except TypeError:                     # в файле руками написали, например, "abc" вместо числа
         return Settings(u_limit=u_limit)
 
 
@@ -20,8 +24,9 @@ Qt = QtCore.Qt
 
 class MainWindow(QtWidgets.QMainWindow):
     def __init__(self, resonators, config, message="", read_only=False):
+        """resonators - список пар (имя, объект резонатора), config - из файла настроек."""
         super().__init__()
-        kinds = {r["type"] for r in config["resonators"]}
+        kinds = {r["type"] for r in config["resonators"]}   # с чем работаем - в заголовок
         names = {"tango": "Tango", "epics": "EPICS"}
         self.setWindowTitle("Тренировка резонаторов - обзор (" + " + ".join(names.get(k, k) for k in sorted(kinds))
                             + (", ТОЛЬКО ПРОСМОТР" if read_only else "") + ")")
@@ -48,7 +53,7 @@ class MainWindow(QtWidgets.QMainWindow):
             item = config["resonators"][row]
             settings = load_settings(item.get("settings", {}), config["u_max_kv"])
             self.panels.append(ResonatorPanel(name, Trainer(res, settings), config, item, read_only))
-            for col in range(len(COLUMNS)):
+            for col in range(len(COLUMNS)):          # ячейки создаём один раз
                 self.table.setItem(row, col, QtWidgets.QTableWidgetItem())
             first = self.table.item(row, 0)
             first.setText(name)
@@ -78,18 +83,19 @@ class MainWindow(QtWidgets.QMainWindow):
             panel.hide()
 
     def place(self, panel, index):
+        """Чётные резонаторы - в левую половину экрана, нечётные - в правую."""
         screen = QtWidgets.QApplication.primaryScreen().availableGeometry()
         half = screen.width() // 2
         panel.resize(half - 20, screen.height() - 60)
         panel.move(screen.x() + (index % 2) * half, screen.y())
 
     def tick(self):
-        self.table.blockSignals(True)
+        self.table.blockSignals(True)   # чтобы обновление галок не вызывало on_check
         for row, panel in enumerate(self.panels):
-            tr = panel.tr
+            tr = panel.tr                # сам алгоритм крутится в потоке-работнике панели
             try:
                 panel.update_view()
-            except Exception as e:
+            except Exception as e:      # ошибка в одном окне не должна ронять всю программу
                 panel.add_log(f"Ошибка обновления: {e}")
 
             auto = tr.state != MANUAL
@@ -106,12 +112,13 @@ class MainWindow(QtWidgets.QMainWindow):
         self.table.blockSignals(False)
 
     def closeEvent(self, event):
+        """Закрытие обзора = выход из программы (со всеми окнами резонаторов)."""
         if any(p.tr.state != MANUAL for p in self.panels):
             answer = QtWidgets.QMessageBox.question(
                 self, "Выход", "Идёт тренировка (AUTO). Всё равно выйти?")
             if answer != QtWidgets.QMessageBox.Yes:
                 event.ignore()
                 return
-        for p in self.panels:
+        for p in self.panels:                 # Reverse мог поменять Sequence - сохраним всё
             p.save_settings()
         QtWidgets.QApplication.quit()

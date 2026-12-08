@@ -1,3 +1,6 @@
+"""Показ значений и ламп: для настоящего резонатора (Tango) - виджеты Taurus, они сами читают
+атрибуты; для EPICS - обычные поля, их заполняет окно раз в тик.
+Писать в устройство Taurus-виджеты не умеют - уставки и команды идут только через нашу логику."""
 import sys
 
 from PyQt5 import QtWidgets, QtCore
@@ -7,22 +10,23 @@ from gui.widgets import Lamp, MONO
 
 
 try:
-    import taurus
+    import taurus                         # noqa: F401 - импорт только проверяет, установлен ли Taurus
     TAURUS = True
-except ImportError:
+except ImportError:                       # не установлен - показываем обычными полями, всё работает так же
     TAURUS = False
 
 
 def taurus_ok(res):
-    if not TAURUS or not hasattr(res, "model"):
+    if not TAURUS or not hasattr(res, "model"):   # у TangoResonator есть имена атрибутов для Taurus, у EPICS нет
         return False
-    if getattr(sys, "frozen", False):
+    if getattr(sys, "frozen", False):     # в exe Taurus не видит свои папки - говорим ему явно
         from taurus import tauruscustomsettings
         tauruscustomsettings.EXTRA_SCHEME_MODULES = ["taurus.core.tango"]
     return True
 
 
 class ValueView(QtWidgets.QWidget):
+    """Значение атрибута. Tango -> TaurusLabel, EPICS -> поле, которое заполняет set()."""
     def __init__(self, res, dev, attr, fmt="{:.2f}"):
         super().__init__()
         lay = QtWidgets.QHBoxLayout(self)
@@ -32,7 +36,7 @@ class ValueView(QtWidgets.QWidget):
             from taurus.qt.qtgui.display import TaurusLabel
             self.box = TaurusLabel()
             self.box.setModel(res.model(dev, attr))
-            self.box.setFormat("{0.magnitude:" + fmt[2:])
+            self.box.setFormat("{0.magnitude:" + fmt[2:])   # только число: единицы подписаны рядом
             self.box.setBgRole(None)
         else:
             self.box = QtWidgets.QLineEdit()
@@ -44,17 +48,18 @@ class ValueView(QtWidgets.QWidget):
         lay.addWidget(self.box)
 
     def set(self, text):
-        if not self.taurus:
+        if not self.taurus:                 # Taurus обновляет себя сам
             self.box.setText(text)
 
     def color(self, color):
         css = f"color: {color}; font-weight: bold;" if color else ""
-        if getattr(self, "_css", None) != css:
+        if getattr(self, "_css", None) != css:          # не дёргать стиль каждую секунду без нужды
             self._css = css
             self.box.setStyleSheet(css)
 
 
 class LedView(QtWidgets.QWidget):
+    """Лампа атрибута. Tango -> TaurusLed (для State - цвет по состоянию), EPICS -> наша лампа."""
     def __init__(self, res, dev, attr):
         super().__init__()
         lay = QtWidgets.QHBoxLayout(self)
@@ -75,6 +80,8 @@ class LedView(QtWidgets.QWidget):
 
 
 def command_button(text, func, log):
+    """Кнопка команды (Вкл/Выкл/Сброс). Обычная кнопка, а не TaurusCommandButton: та выполняет команду
+    прямо в окне, и при неотвечающем стенде окно зависло бы. func сама передаёт команду потоку-работнику."""
     b = QtWidgets.QPushButton(text)
 
     def run():

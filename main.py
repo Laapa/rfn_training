@@ -1,3 +1,7 @@
+"""Запуск программы.
+    python main.py                      - спросит «Tango или EPICS?» и возьмёт tango_config.json / epics_config.json
+    python main.py мой_стенд.json       - конкретный файл настроек, без вопроса
+"""
 import faulthandler
 import os
 import sys
@@ -12,18 +16,20 @@ from trainer import config as cfg
 
 
 def make_resonators(config, read_only=False):
+    """Резонаторы из файла настроек: у каждого свой "type" - "tango" или "epics" (можно вперемешку).
+    read_only - «Только просмотр»: переходники отказываются что-либо писать в стенд."""
     if config["tango_host"]:
         os.environ["TANGO_HOST"] = config["tango_host"]
-    if config["epics_ca_addr_list"]:
+    if config["epics_ca_addr_list"]:            # где искать IOC (до первого обращения к EPICS!)
         os.environ["EPICS_CA_ADDR_LIST"] = config["epics_ca_addr_list"]
         os.environ["EPICS_CA_AUTO_ADDR_LIST"] = "NO"
     result = []
     for i, item in enumerate(config["resonators"]):
         if item["type"] == "tango":
-            from trainer.tango_res import TangoResonator
+            from trainer.tango_res import TangoResonator   # PyTango нужен только для железа
             res = TangoResonator(item["prefix"], config["vac_coeff"])
         elif item["type"] == "epics":
-            from trainer.epics_res import EpicsResonator
+            from trainer.epics_res import EpicsResonator   # pyepics нужен только для EPICS
             res = EpicsResonator(item.get("prefix", ""), config["vac_coeff"], pv=item.get("pv"))
         else:
             raise ValueError(f'Резонатор «{item["name"]}»: неизвестный type "{item["type"]}" (нужен "tango" или "epics")')
@@ -33,6 +39,8 @@ def make_resonators(config, read_only=False):
 
 
 def show_error(kind, value, tb):
+    """Любая непойманная ошибка: в exe нет консоли, поэтому пишем её в error.log рядом с настройками
+    и показываем окно. Заодно PyQt5 не закрывает программу молча из-за ошибки в обработчике кнопки."""
     text = "".join(traceback.format_exception(kind, value, tb))
     path = os.path.join(os.path.dirname(cfg.PATH), "error.log")
     try:
@@ -47,6 +55,8 @@ def show_error(kind, value, tb):
 
 
 def choose_stack():
+    """Окно при запуске: с какой системой управления работаем и только ли смотрим.
+    Возвращает ("tango" | "epics" | None (выход), только_просмотр)."""
     box = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Question, "Тренировка резонаторов",
                                 "С какой системой управления работаем?")
     box.setInformativeText("Настройки берутся из " + " / ".join(cfg.STACK_FILES.values())
@@ -62,15 +72,19 @@ def choose_stack():
 
 if __name__ == "__main__":
     sys.excepthook = show_error
+    # «Жёсткое» падение внутри библиотеки на C (Python не успевает показать ошибку, окно просто исчезает):
+    # хотя бы место падения - в crash.log рядом с программой
     CRASH_LOG = open(os.path.join(cfg.BASE, "crash.log"), "a", encoding="utf-8")
     faulthandler.enable(CRASH_LOG)
+    # Масштаб Windows (125%, 150%, 4K): без этих строк PyQt5 рисует мелко или мыльно.
+    # Ставятся ДО создания QApplication.
     QtWidgets.QApplication.setAttribute(QtCore.Qt.AA_EnableHighDpiScaling, True)
     QtWidgets.QApplication.setAttribute(QtCore.Qt.AA_UseHighDpiPixmaps, True)
     app = QtWidgets.QApplication(sys.argv)
     app.setApplicationName("Тренировка резонаторов")
     app.setWindowIcon(QtGui.QIcon(style.app_icon()))
     read_only = False
-    if len(sys.argv) > 1:
+    if len(sys.argv) > 1:                        # файл указан явно - без вопроса
         config, message = cfg.load(sys.argv[1])
     else:
         kind, read_only = choose_stack()
@@ -78,6 +92,6 @@ if __name__ == "__main__":
             sys.exit(0)
         config, message = cfg.load(os.path.join(cfg.BASE, cfg.STACK_FILES[kind]), kind)
     window = MainWindow(make_resonators(config, read_only), config, message, read_only)
-    window.resize(900, 260)
+    window.resize(900, 260)   # окна резонаторов встают в половины экрана сами
     window.show()
     sys.exit(app.exec_())
