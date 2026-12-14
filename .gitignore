@@ -1,0 +1,11 @@
+*.pyc
+.venv/
+__pycache__/
+build/
+data/
+dist/
+training_config.json
+crash.log
+error.log
+tango_config.json
+epics_config.json
