@@ -19,7 +19,6 @@ DEFAULTS = {
     "u_otr_max": 6.0,       # отражённая мощность выше этого - красным, кВт
     "history_s": 7200,      # сколько секунд держать на графиках (x_time)
     "data_dir": "data",     # куда писать .dat
-    "u_max_kv": 30.0,       # предел уставки U (UcavSetpoint 0..30 кВ)
     "i_max_a": 10.0,        # предел уставки I фидера (IfidSetpoint 0..10 А)
     "tango_host": "",       # например "host:10000"; пусто - берётся из переменной TANGO_HOST
     # EPICS: где искать IOC, например "10.0.0.5 10.0.0.6"; пусто - из переменной EPICS_CA_ADDR_LIST
@@ -70,6 +69,7 @@ def load(path=None, kind="tango"):
     if os.path.exists(PATH):
         with open(PATH, encoding="utf-8") as f:
             config = {**DEFAULTS, **json.load(f)}      # новые параметры подтянутся из DEFAULTS
+        config.pop("u_max_kv", None)    # верхнего предела U больше нет (установки разные) - из старых файлов убираем
         message = f"Настройки прочитаны из {PATH}"
     else:
         config = template(kind)
