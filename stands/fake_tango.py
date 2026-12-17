@@ -135,13 +135,23 @@ def start_database():
                             stdout=log, stderr=subprocess.STDOUT)
     for _ in range(60):
         try:
-            return proc, tango.Database()
+            db = tango.Database()
+            db.set_timeout_millis(15000)             # встроенная база бывает медленной на старте
+            return proc, db
         except tango.DevFailed:
             if proc.poll() is not None:
                 sys.exit(f"База Tango не запустилась (порт {PORT} занят?)")
             time.sleep(0.5)
     proc.kill()
     sys.exit("База Tango не ответила за 30 с")
+
+
+def short_path(path):
+    """Путь от текущей папки (если на другом диске - полный)."""
+    try:
+        return os.path.relpath(path)
+    except ValueError:
+        return path
 
 
 def write_program_config():
@@ -181,17 +191,23 @@ def main():
         with MultiDeviceTestContext(info, server_name=SERVER.split("/")[0], instance_name=SERVER.split("/")[1],
                                     host="127.0.0.1", port=DEV_PORT, process=False, timeout=30):
             util = tango.Util.instance()
+            admin = util.get_dserver_device()
+            # служебное устройство сервера (dserver/...) - тоже в базу: через него Taurus
+            # подписывается на события; без него значения в окне программы - None, лампы тёмные
+            entries = [(admin.get_name(), "DServer", util.get_dserver_ior(admin))]
             for cls in classes:
                 for name in names[cls]:
-                    dev = tango.DbDevInfo()
-                    dev.name, dev._class, dev.server = name, cls.__name__, SERVER
-                    db.add_device(dev)
-                    export = tango.DbDevExportInfo()
-                    export.name, export.ior = name, util.get_device_ior(util.get_device_by_name(name))
-                    export.host, export.version, export.pid = "127.0.0.1", "5", os.getpid()
-                    db.export_device(export)
+                    entries.append((name, cls.__name__, util.get_device_ior(util.get_device_by_name(name))))
+            for name, cls_name, ior in entries:
+                dev = tango.DbDevInfo()
+                dev.name, dev._class, dev.server = name, cls_name, SERVER
+                db.add_device(dev)
+                export = tango.DbDevExportInfo()
+                export.name, export.ior = name, ior
+                export.host, export.version, export.pid = "127.0.0.1", "5", os.getpid()
+                db.export_device(export)
             print(f"База Tango: 127.0.0.1:{PORT}. Устройства: " + ", ".join(f"{p}/{{mod,cav,sspa}}" for p in prefixes))
-            print(f"Программа:  .venv\\Scripts\\python main.py {os.path.relpath(path)}")
+            print(f"Программа:  .venv\\Scripts\\python main.py {short_path(path)}")
             print("Остановить стенд: Ctrl+C", flush=True)
             while True:
                 time.sleep(1)

@@ -7,7 +7,9 @@
   1. при первом запуске схему таблиц ищет в текущей папке, не находит и виснет навсегда
      -> файл базы с таблицами создаём сами;
   2. в трёх запросах (поиск устройства по имени - именно им пользуется DeviceProxy) лишняя
-     кавычка в начале SQL -> убираем её перед выполнением.
+     кавычка в начале SQL -> убираем её перед выполнением;
+  3. опечатки в чтении свойств и перепутанные поля в ответе «где устройство?» -> свои версии;
+  4. запись dserver/... зовёт несуществующий здесь Starter и виснет -> не зовём.
 """
 import os
 import sqlite3
@@ -124,6 +126,14 @@ def main():
     db_sqlite.SqlDatabase.get_device_property = get_device_property
     db_sqlite.SqlDatabase.get_class_property = get_class_property
     db_sqlite.SqlDatabase.import_device = import_device
+    # при записи dserver/... база зовёт Starter (программу, что запускает серверы на стенде) - его
+    # здесь нет, и запись виснет. Отключаем это оповещение.
+    original_export = db_sqlite.SqlDatabase.export_device
+
+    def export_device(self, *args, **kwargs):
+        self.fire_to_starter = False
+        return original_export(self, *args, **kwargs)
+    db_sqlite.SqlDatabase.export_device = export_device
     log_errors(db_sqlite.SqlDatabase)
     database.main(["--port", port, "2"])
 
