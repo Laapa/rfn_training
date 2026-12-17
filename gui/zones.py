@@ -42,17 +42,10 @@ class ZonesWindow(QtWidgets.QWidget):
         self.count = QtWidgets.QSpinBox()
         self.count.setRange(1, 50)
         self.count.valueChanged.connect(self.set_count)
-        self.width_all = spin(1.0)
-        btn_width = QtWidgets.QPushButton("Всем зонам")
-        btn_width.setToolTip("Сделать все зоны такой ширины (начала зон не меняются)")
-        btn_width.clicked.connect(self.apply_width_to_all)
-        top = QtWidgets.QGridLayout()
-        top.addWidget(QtWidgets.QLabel("Количество зон"), 0, 0)
-        top.addWidget(self.count, 0, 1)
-        top.addWidget(QtWidgets.QLabel("Ширина"), 1, 0)
-        top.addWidget(self.width_all, 1, 1)
-        top.addWidget(btn_width, 1, 2)
-        top.setColumnStretch(3, 1)
+        top = QtWidgets.QHBoxLayout()
+        top.addWidget(QtWidgets.QLabel("Количество зон"))
+        top.addWidget(self.count)
+        top.addStretch()
 
         self.table = QtWidgets.QTableWidget(0, len(COLS))
         self.table.setHorizontalHeaderLabels(COLS)
@@ -155,10 +148,6 @@ class ZonesWindow(QtWidgets.QWidget):
             width = max(hi - lo, 0.5)
             self.add_row(hi + width, hi + 2 * width)
         self.draw()
-
-    def apply_width_to_all(self):
-        for cells in self.rows:
-            cells[2].setValue(self.width_all.value())      # сигнал сам пересчитает «До»
 
     def zones(self):
         return [(cells[0].value(), cells[1].value()) for cells in self.rows]
