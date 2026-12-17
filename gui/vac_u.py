@@ -25,6 +25,7 @@ class VacAxis(pg.AxisItem):
 
 
 TURN_KV = 0.1   # ручной режим: U ушла назад от крайней точки больше чем на столько - проход сменился (шум не в счёт)
+MAX_PATH = 50000  # точек в линии одного прохода (проход в ручном режиме может длиться сутками)
 
 
 class VacUWindow(QtWidgets.QWidget):
@@ -32,13 +33,15 @@ class VacUWindow(QtWidgets.QWidget):
     Одинаковые на глаз точки (та же U с точностью 0.01 кВ, тот же вакуум с точностью ~1%) храним один раз:
     картинка та же, а точек тысячи, а не сотни тысяч - окно не тормозит хоть через неделю.
     Сами значения каждую секунду - в .dat.
-    Последний проход снизу вверх - красным, последний сверху вниз - синим, всё остальное - жёлтым."""
+    Последний проход снизу вверх - красным, последний сверху вниз - синим, всё остальное - жёлтым.
+    Последние проходы - ещё и линией в порядке времени: видно, где стояли (вертикальный «спуск» вакуума)
+    и где откатывались назад. Аппроксимации нет: вакуум - не функция от U, на одной U он то плохой, то хороший."""
     def __init__(self, name):
         super().__init__()
         self.setWindowTitle(f"{name} - вакуум от напряжения")
         self.resize(700, 450)
         self.points = set()     # (U*100, log10(вакуума)*200) - округлённые до целых
-        self.up, self.down = set(), set()   # те же точки, но только последнего прохода вверх / вниз
+        self.up, self.down = [], []   # те же точки последнего прохода вверх / вниз, по порядку времени
         self.dir = 0            # куда идём сейчас: +1 вверх, -1 вниз, 0 - пока не ясно
         self.pass_no = None     # номер прохода у автомата (новый запуск AUTO, сброс пилы)
         self.extreme = None     # ручной режим: самая дальняя U в сторону движения
@@ -50,9 +53,9 @@ class VacUWindow(QtWidgets.QWidget):
         self.plot.addLegend(offset=(-10, 10))
         self.curve = self.plot.plot(pen=None, symbol="o", symbolSize=3,
                                     symbolPen=None, symbolBrush="y", name="раньше")
-        self.curve_down = self.plot.plot(pen=None, symbol="o", symbolSize=4,
+        self.curve_down = self.plot.plot(pen=pg.mkPen((60, 140, 255, 160), width=1), symbol="o", symbolSize=4,
                                          symbolPen=None, symbolBrush=(60, 140, 255), name="последний вниз")
-        self.curve_up = self.plot.plot(pen=None, symbol="o", symbolSize=4,
+        self.curve_up = self.plot.plot(pen=pg.mkPen((255, 40, 40, 160), width=1), symbol="o", symbolSize=4,
                                        symbolPen=None, symbolBrush=(255, 40, 40), name="последний вверх")
         self.info = QtWidgets.QLabel()
         clear = QtWidgets.QPushButton("Очистить график")
@@ -72,10 +75,15 @@ class VacUWindow(QtWidgets.QWidget):
         self.track(u, direction, pass_no)
         if vac > 0:
             point = (round(u * 100), round(math.log10(vac) * 200))
-            for pts in (self.points, self.up if self.dir > 0 else self.down if self.dir < 0 else None):
-                if pts is not None and point not in pts:
-                    pts.add(point)
-                    self.changed = True
+            if point not in self.points:
+                self.points.add(point)
+                self.changed = True
+            path = self.up if self.dir > 0 else self.down if self.dir < 0 else None
+            if path is not None and (not path or path[-1] != point):   # стоим на месте - не дублируем
+                path.append(point)
+                if len(path) > MAX_PATH:
+                    del path[:len(path) - MAX_PATH]
+                self.changed = True
         if self.isVisible() and self.changed:
             self.redraw()
 
@@ -98,9 +106,9 @@ class VacUWindow(QtWidgets.QWidget):
                 self.extreme = u
         if new:
             if direction > 0:
-                self.up = set()
+                self.up = []
             elif direction < 0:
-                self.down = set()
+                self.down = []
             self.changed = True
         self.dir = direction
 
@@ -117,6 +125,6 @@ class VacUWindow(QtWidgets.QWidget):
 
     def clear(self):
         self.points = set()
-        self.up, self.down = set(), set()
+        self.up, self.down = [], []
         self.started = datetime.now()
         self.redraw()
