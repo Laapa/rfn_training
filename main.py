@@ -83,6 +83,9 @@ if __name__ == "__main__":
     app = QtWidgets.QApplication(sys.argv)
     app.setApplicationName("Тренировка резонаторов")
     app.setWindowIcon(QtGui.QIcon(style.app_icon()))
+    if cfg.intro_enabled(sys.argv[1] if len(sys.argv) > 1 else None):
+        from gui.intro import play
+        play()                                   # 3 с, клик или клавиша - пропустить
     read_only = False
     if len(sys.argv) > 1:                        # файл указан явно - без вопроса
         config, message = cfg.load(sys.argv[1])

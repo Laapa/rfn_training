@@ -8,14 +8,15 @@ from gui import style
 from gui.panel import ResonatorPanel, STATE_TEXT, vac_color
 from gui.viewer import FileViewer
 
-def load_settings(saved, u_limit):
-    """Настройки резонатора, сохранённые в прошлый раз. Если там ерунда - по умолчанию."""
-    known = {k: v for k, v in saved.items() if k in Settings.__dataclass_fields__ and k != "u_limit"}
+def load_settings(saved):
+    """Настройки резонатора, сохранённые в прошлый раз. Если там ерунда - по умолчанию.
+    Неизвестные ключи (например, старый u_limit) просто пропускаем."""
+    known = {k: v for k, v in saved.items() if k in Settings.__dataclass_fields__}
     try:
-        settings = Settings(**known, u_limit=u_limit)
-        return Settings(u_limit=u_limit) if settings.check() else settings
-    except TypeError:                     # в файле руками написали, например, "abc" вместо числа
-        return Settings(u_limit=u_limit)
+        settings = Settings(**known)
+        return Settings() if settings.check() else settings
+    except (TypeError, ValueError):       # в файле руками написали, например, "abc" вместо числа
+        return Settings()
 
 
 COLUMNS = ["Резонатор", "Режим", "Состояние", "U, кВ", "Вакуум, Торр", "Start → Stop"]
@@ -51,7 +52,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.panels = []
         for row, (name, res) in enumerate(resonators):
             item = config["resonators"][row]
-            settings = load_settings(item.get("settings", {}), config["u_max_kv"])
+            settings = load_settings(item.get("settings", {}))
             self.panels.append(ResonatorPanel(name, Trainer(res, settings), config, item, read_only))
             for col in range(len(COLUMNS)):          # ячейки создаём один раз
                 self.table.setItem(row, col, QtWidgets.QTableWidgetItem())

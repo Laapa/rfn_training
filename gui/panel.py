@@ -28,6 +28,7 @@ from gui.vac_u import VacAxis, VacUWindow
 from gui import views
 from gui.views import ValueView, LedView, command_button
 from gui.widgets import Lamp, StepField, method_icon
+from gui.zones import ZonesWindow
 from trainer import config as config_file
 from trainer.core import UP, DOWN, ZONE, SAW, MANUAL
 from trainer.datafile import DataFile
@@ -38,6 +39,7 @@ STATE_TEXT = {
     "WAIT_GOOD": "Ждём Good",
     "DELAY": "Отсчёт dt",
     "BACKOFF": "Отступили, ждём Good / Timeout",
+    "TRANSIT": "Переход к зоне (вакуум не смотрим)",
 }
 DAYS = ["понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"]
 METHODS = ((UP, "up", "Вверх"), (DOWN, "down", "Вниз"),
@@ -99,6 +101,8 @@ class ResonatorPanel(QtWidgets.QWidget):
         folder = re.sub(r'[\\/:*?"<>|]', "_", name)     # имя папки без запрещённых в Windows символов
         self.file = DataFile(os.path.join(config["data_dir"], folder))
         self.vac_u = VacUWindow(name)
+        self.zones_win = ZonesWindow(name, trainer.s, self.apply_zones)
+        self.zone_bands = []               # зоны полосами на графике U(t)
         s, res = trainer.s, trainer.res
 
         # ========== Лампы и команды ==========
@@ -203,6 +207,13 @@ class ResonatorPanel(QtWidgets.QWidget):
             self.methods.addButton(b)
             self.method_buttons[seq] = b
             lay.addWidget(b)
+        btn_zones = QtWidgets.QPushButton("Зоны…")
+        btn_zones.setToolTip("Тренировать только в заданных зонах напряжения, между ними - быстрый переход")
+        btn_zones.clicked.connect(lambda: (self.zones_win.load(), self.zones_win.show(), self.zones_win.raise_()))
+        self.zones_lbl = QtWidgets.QLabel()
+        self.zones_lbl.setWordWrap(True)
+        lay.addWidget(btn_zones)
+        lay.addWidget(self.zones_lbl)
         lay.addStretch()
         box_method = group_box("Метод", lay)
 
@@ -268,6 +279,7 @@ class ResonatorPanel(QtWidgets.QWidget):
         main.addLayout(controls)
         main.addWidget(box_plots, stretch=1)      # всё свободное место - графикам
         main.addLayout(status)
+        self.show_zones(s.use_zones, s.zones)
         self.add_log(f"Запись в файл {self.short_name()}")
         if hasattr(res, "model") and not views.TAURUS:
             self.add_log("Taurus не установлен - значения без Taurus (pip install -r requirements.txt)")
@@ -290,9 +302,7 @@ class ResonatorPanel(QtWidgets.QWidget):
 
     def save_settings(self):
         """Настройки окна (Umax, Umin, пороги...) - в файл настроек, чтобы пережить перезапуск."""
-        s = dataclasses.asdict(self.tr.s)
-        s.pop("u_limit")                           # предел берётся из общего config
-        self.item["settings"] = s
+        self.item["settings"] = dataclasses.asdict(self.tr.s)
         try:
             config_file.save(self.cfg)
         except OSError as e:
@@ -324,8 +334,42 @@ class ResonatorPanel(QtWidgets.QWidget):
             self.add_log(f"Метод: {seq}")
             self.save_settings()
 
+    def apply_zones(self, use, zones, transit_step):
+        """Кнопка «Применить» в окне «Зоны». Возвращает "" или текст ошибки (его покажет окно)."""
+        error = dataclasses.replace(self.tr.s, use_zones=use, zones=zones, transit_step=transit_step).check()
+        if error:
+            return error
+
+        def write():                                 # в потоке-работнике: автомат не увидит полуправку
+            s = self.tr.s
+            s.zones, s.transit_step, s.use_zones = zones, transit_step, use
+            self.tr._cancel_transit()                # цель перехода могла пропасть - следующий шаг пересчитает
+            self.save_settings()
+        self.worker.do(write)
+        self.add_log("Зоны: " + (", ".join(f"{lo:g}-{hi:g}" for lo, hi in sorted(zones)) + " кВ" if use else "выкл"))
+        self.show_zones(use, zones)
+        return ""
+
+    def show_zones(self, use, zones):
+        """Зоны полосами на графике U(t), подпись в рамке «Метод». В зонах Umin/Umax не действуют."""
+        for band in self.zone_bands:
+            self.plot_u.removeItem(band)
+        self.zone_bands = []
+        zones = sorted((float(lo), float(hi)) for lo, hi in zones) if use else []
+        for lo, hi in zones:
+            band = pg.LinearRegionItem((lo, hi), orientation="horizontal", movable=False,
+                                       brush=(255, 80, 80, 60), pen=pg.mkPen(None))
+            band.setZValue(-10)                      # под линиями
+            self.plot_u.addItem(band)
+            self.zone_bands.append(band)
+        self.zones_lbl.setText("Зоны: " + (", ".join(f"{lo:g}-{hi:g}" for lo, hi in zones) + " кВ"
+                                           if zones else "выкл"))
+        for attr in ("high", "low"):
+            self.fields[attr].setEnabled(not zones)
+            self.fields[attr].setToolTip("Заданы зоны - Umin/Umax не действуют" if zones else "")
+
     def on_manual_u(self, value):
-        if self.tr.state != MANUAL or value > self.tr.s.u_limit:
+        if self.tr.state != MANUAL or value < 0:   # сверху не ограничиваем: установки разные
             return False
 
         def write():
@@ -438,7 +482,8 @@ class ResonatorPanel(QtWidgets.QWidget):
         for attr, line in self.lines.items():
             line.setValue(math.log10(getattr(s, attr)))   # в лог-режиме ось = log10
         if u_shown is not None:
-            self.vac_u.add(u_shown, vac)          # V(U) - за всё время работы программы
+            # V(U) - за всё время работы программы; в AUTO направление прохода берём у автомата
+            self.vac_u.add(u_shown, vac, tr.direction if auto else 0, tr.pass_no)
 
     def command(self, func, cmd):
         """Команда устройству (выполняется в потоке-работнике). «Сброс» гасит и память об ошибке автомата."""
