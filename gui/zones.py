@@ -10,7 +10,7 @@ import pyqtgraph as pg
 from PyQt5 import QtWidgets
 
 MAX_KV = 1e5          # просто чтобы спинбоксу было до чего листать: верхнего предела U у программы нет
-COLS = ("От, кВ", "До, кВ", "Ширина, кВ")
+COLS = ("От, кВ", "До, кВ")
 
 
 def spin(value, step=0.5):
@@ -32,7 +32,7 @@ class ZonesWindow(QtWidgets.QWidget):
         self.resize(460, 520)
         self.s = settings
         self.on_apply = on_apply
-        self.rows = []                  # [(spin_от, spin_до, spin_ширина), ...]
+        self.rows = []                  # [(spin_от, spin_до), ...]
 
         hint = QtWidgets.QLabel("В зонах - обычная тренировка (dU, Good, dt). Между зонами - быстрый "
                                 "линейный переход без контроля вакуума. Работает во всех методах.")
@@ -95,7 +95,7 @@ class ZonesWindow(QtWidgets.QWidget):
     # ------------------------------------------------------------ таблица
 
     def load(self):
-        """Показать то, что сейчас в настройках (без зон - одна зона от Umin шириной 1 кВ для начала)."""
+        """Показать то, что сейчас в настройках (без зон - для начала одна зона от Umin до Umin + 1 кВ)."""
         s = self.s
         try:
             zones = sorted((float(lo), float(hi)) for lo, hi in s.zones)
@@ -117,36 +117,21 @@ class ZonesWindow(QtWidgets.QWidget):
     def add_row(self, lo, hi):
         r = self.table.rowCount()
         self.table.insertRow(r)
-        cells = (spin(lo), spin(hi), spin(hi - lo))
+        cells = (spin(lo), spin(hi))
         for col, box in enumerate(cells):
             self.table.setCellWidget(r, col, box)
-        cells[0].valueChanged.connect(lambda _, c=cells: self.changed(c, "lo"))
-        cells[1].valueChanged.connect(lambda _, c=cells: self.changed(c, "hi"))
-        cells[2].valueChanged.connect(lambda _, c=cells: self.changed(c, "width"))
+            box.valueChanged.connect(self.draw)
         self.rows.append(cells)
 
-    def changed(self, cells, what):
-        """От и Ширина двигают До; До меняет Ширину. Остальные ячейки - без сигналов, чтобы не зациклиться."""
-        lo, hi, width = cells
-        for b in cells:
-            b.blockSignals(True)
-        if what == "hi":
-            width.setValue(max(hi.value() - lo.value(), 0.0))
-        else:
-            hi.setValue(lo.value() + width.value())
-        for b in cells:
-            b.blockSignals(False)
-        self.draw()
-
     def set_count(self, n):
-        """Количество зон: лишние убираем с конца, новые ставим за последней (зазор = её ширина)."""
+        """Количество зон: лишние убираем с конца, новые ставим за последней (такой же длины и с таким же зазором)."""
         while len(self.rows) > n:
             self.rows.pop()
             self.table.removeRow(self.table.rowCount() - 1)
         while len(self.rows) < n:
             lo, hi = self.zones()[-1] if self.rows else (self.s.low, self.s.low + 1.0)
-            width = max(hi - lo, 0.5)
-            self.add_row(hi + width, hi + 2 * width)
+            size = max(hi - lo, 0.5)
+            self.add_row(hi + size, hi + 2 * size)
         self.draw()
 
     def zones(self):
