@@ -13,7 +13,8 @@ PATH = os.path.join(BASE, "training_config.json")
 STACK_FILES = {"tango": "tango_config.json", "epics": "epics_config.json"}   # выбор при запуске
 
 DEFAULTS = {
-    "tick_ms": 1000,        # как часто опрашивать стенд и шагать алгоритмом, мс (dt и Timeout - всегда в настоящих секундах)
+    "intro": True,          # интро с гербом при запуске (3 с, пропуск - клик или клавиша); false - выключить
+    "tick_ms": 1000,       # как часто опрашивать стенд и шагать алгоритмом, мс (dt и Timeout - всегда в настоящих секундах)
     "vac_coeff": 1500.0,    # ток насоса (А) = Торр * vac_coeff - только для колонки в .dat, как в старой программе
     "r_sh": 3.19e6,         # шунтовое сопротивление, Ом (для U НО)
     "u_otr_max": 6.0,       # отражённая мощность выше этого - красным, кВт
@@ -58,6 +59,20 @@ def write_templates(folder):
         if not os.path.exists(path):
             with open(path, "w", encoding="utf-8") as f:
                 json.dump(template(kind), f, indent=4, ensure_ascii=False)
+
+
+def intro_enabled(path=None):
+    """Показывать ли интро. Оно идёт ДО выбора Tango/EPICS, когда файл настроек ещё не выбран, поэтому
+    смотрим файл из командной строки, а без него - оба файла: "intro": false в любом из них выключает интро."""
+    paths = [path] if path else [os.path.join(BASE, name) for name in STACK_FILES.values()]
+    for p in paths:
+        try:
+            with open(p, encoding="utf-8") as f:
+                if json.load(f).get("intro", True) is False:
+                    return False
+        except (OSError, ValueError, AttributeError):   # нет файла или он испорчен - не повод не показывать
+            pass
+    return True
 
 
 def load(path=None, kind="tango"):
