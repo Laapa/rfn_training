@@ -4,6 +4,7 @@
 """
 import faulthandler
 import os
+import signal
 import sys
 import traceback
 from datetime import datetime
@@ -41,6 +42,11 @@ def make_resonators(config, read_only=False):
 def show_error(kind, value, tb):
     """Любая непойманная ошибка: в exe нет консоли, поэтому пишем её в error.log рядом с настройками
     и показываем окно. Заодно PyQt5 не закрывает программу молча из-за ошибки в обработчике кнопки."""
+    if issubclass(kind, KeyboardInterrupt):     # Ctrl+C - не ошибка, а просьба выйти
+        app = QtWidgets.QApplication.instance()
+        if app:
+            app.quit()
+        return
     text = "".join(traceback.format_exception(kind, value, tb))
     path = os.path.join(os.path.dirname(cfg.PATH), "error.log")
     try:
@@ -52,6 +58,21 @@ def show_error(kind, value, tb):
         QtWidgets.QMessageBox.critical(None, "Ошибка", f"{value}\n\nПодробности: {path}")
     else:
         print(text, file=sys.stderr)
+
+
+def install_ctrl_c(window=None):
+    """Ctrl+C в терминале. Пока Qt крутит свой цикл (код на C++), Python не замечает сигнал - заметит,
+    только когда сам выполнит хоть строчку. Поэтому:
+      - таймер раз в 0.2 с даёт Python «проснуться» и увидеть Ctrl+C;
+      - до главного окна (интро, вопрос Tango/EPICS) - выходим сразу, сохранять ещё нечего;
+      - с главным окном - как крестик «Обзора», но без вопроса: настройки сохраняем и выходим."""
+    if window is None:
+        signal.signal(signal.SIGINT, lambda *_: os._exit(130))
+        wake = QtCore.QTimer(QtWidgets.QApplication.instance())
+        wake.timeout.connect(lambda: None)
+        wake.start(200)
+    else:
+        signal.signal(signal.SIGINT, lambda *_: window.quit_now())
 
 
 def choose_stack():
@@ -83,6 +104,7 @@ if __name__ == "__main__":
     app = QtWidgets.QApplication(sys.argv)
     app.setApplicationName("Тренировка резонаторов")
     app.setWindowIcon(QtGui.QIcon(style.app_icon()))
+    install_ctrl_c()
     if cfg.intro_enabled(sys.argv[1] if len(sys.argv) > 1 else None):
         from gui.intro import play
         play()                                   # 3 с, клик или клавиша - пропустить
@@ -97,4 +119,5 @@ if __name__ == "__main__":
     window = MainWindow(make_resonators(config, read_only), config, message, read_only)
     window.resize(900, 260)   # окна резонаторов встают в половины экрана сами
     window.show()
+    install_ctrl_c(window)
     sys.exit(app.exec_())

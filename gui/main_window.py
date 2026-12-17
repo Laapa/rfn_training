@@ -53,7 +53,9 @@ class MainWindow(QtWidgets.QMainWindow):
         for row, (name, res) in enumerate(resonators):
             item = config["resonators"][row]
             settings = load_settings(item.get("settings", {}))
-            self.panels.append(ResonatorPanel(name, Trainer(res, settings), config, item, read_only))
+            panel = ResonatorPanel(name, Trainer(res, settings), config, item, read_only)
+            panel.closed.connect(lambda p=panel: self.on_panel_closed(p))
+            self.panels.append(panel)
             for col in range(len(COLUMNS)):          # ячейки создаём один раз
                 self.table.setItem(row, col, QtWidgets.QTableWidgetItem())
             first = self.table.item(row, 0)
@@ -111,6 +113,23 @@ class MainWindow(QtWidgets.QMainWindow):
             self.table.item(row, 4).setForeground(QtGui.QColor(style.color(color)) if color
                                                   else self.palette().text())
         self.table.blockSignals(False)
+
+    def on_panel_closed(self, panel):
+        """Крестик окна резонатора только прячет его - программа и тренировка работают дальше.
+        Чтобы это было видно, поднимаем «Обзор» и пишем, как выйти совсем."""
+        if self.isMinimized():
+            self.showNormal()
+        self.raise_()
+        self.activateWindow()
+        self.statusBar().showMessage(f"Окно «{panel.name}» скрыто, программа работает"
+                                     + (" (идёт тренировка)" if panel.tr.state != MANUAL else "")
+                                     + ". Выйти из программы - крестик этого окна")
+
+    def quit_now(self):
+        """Ctrl+C в терминале: сохранить настройки и выйти, ничего не спрашивая."""
+        for p in self.panels:
+            p.save_settings()
+        QtWidgets.QApplication.quit()
 
     def closeEvent(self, event):
         """Закрытие обзора = выход из программы (со всеми окнами резонаторов)."""

@@ -79,6 +79,7 @@ def group_box(title, layout):
 
 class ResonatorPanel(QtWidgets.QWidget):
     log_signal = QtCore.pyqtSignal(str)    # журнал из потока-работника -> в окно (Qt-виджеты - только из окна)
+    closed = QtCore.pyqtSignal()           # крестик окна: окно только прячется, «Обзор» покажет, что программа работает
 
     def __init__(self, name, trainer, config, item=None, read_only=False):
         """item - запись этого резонатора в файле настроек (туда сохраняются настройки окна)."""
@@ -286,6 +287,10 @@ class ResonatorPanel(QtWidgets.QWidget):
         self.worker.start()
 
     # ------------------------------------------------------------------ обработчики
+
+    def closeEvent(self, event):
+        super().closeEvent(event)
+        self.closed.emit()
 
     def add_log(self, msg):
         """Можно звать из любого потока: само сообщение покажет окно (show_log)."""
