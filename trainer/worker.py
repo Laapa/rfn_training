@@ -13,6 +13,8 @@ import threading
 import time
 from dataclasses import dataclass
 
+from trainer.core import MANUAL
+
 
 @dataclass
 class Snapshot:
@@ -21,6 +23,10 @@ class Snapshot:
     u_set: float = 0.0    # уставка U, кВ
     current: float = 0.0  # уставка I фидера, А
     error: str = ""       # почему нет связи
+    # вакуум, по которому автомат принял решение, и направление/проход ДО его шага - пара к u_set
+    vac: float = 0.0
+    direction: int = 0    # +1/-1 в AUTO, 0 в ручном
+    pass_no: int = 0
 
 
 class Worker(threading.Thread):
@@ -60,8 +66,17 @@ class Worker(threading.Thread):
             except queue.Empty:
                 pass
             next_tick = max(next_tick + self.period, time.monotonic())   # отстали - не догоняем пачкой
-            self.tr.tick(self.now())
-            self.snapshot = self.read()
+            self.snapshot = self.step()
+
+    def step(self):
+        """Один тик. Напряжение читаем ДО шага автомата: иначе после отката плохой вакуум
+        записался бы (V(U), .dat) к уже сниженному напряжению, а не к тому, где случился."""
+        snap = self.read()
+        snap.direction = self.tr.direction if self.tr.state != MANUAL else 0
+        snap.pass_no = self.tr.pass_no
+        self.tr.tick(self.now())
+        snap.vac = self.tr.vacuum
+        return snap
 
     def read(self):
         res = self.tr.res

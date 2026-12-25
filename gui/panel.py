@@ -436,7 +436,7 @@ class ResonatorPanel(QtWidgets.QWidget):
         # напряжение для «Обзора» и V(U): уставка, а если PV уставки на стенде нет - измеренное
         u_shown = u_set if u_set is not None else m["u"]
         self.u_text = fmt(u_shown)
-        vac = tr.vacuum
+        vac = snap.vac                             # прочитан при том же U, до шага автомата
         if not auto and not self.worker.busy() and u_set is not None:
             tr.sync_direction(u_set)               # чтобы Start/Stop показывали правду
 
@@ -488,7 +488,7 @@ class ResonatorPanel(QtWidgets.QWidget):
             line.setValue(math.log10(getattr(s, attr)))   # в лог-режиме ось = log10
         if u_shown is not None:
             # V(U) - за всё время работы программы; в AUTO направление прохода берём у автомата
-            self.vac_u.add(u_shown, vac, tr.direction if auto else 0, tr.pass_no)
+            self.vac_u.add(u_shown, vac, snap.direction, snap.pass_no)
 
     def command(self, func, cmd):
         """Команда устройству (выполняется в потоке-работнике). «Сброс» гасит и память об ошибке автомата."""

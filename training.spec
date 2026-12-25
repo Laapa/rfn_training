@@ -39,7 +39,11 @@ if not WIN:
     # Linux: системные библиотеки той машины, где собирали (X11, xcb, fontconfig, dbus, libstdc++...), НЕ кладём -
     # они есть на любом Linux с рабочим столом, а копии с новой системы требуют новый glibc и не дали бы
     # запустить программу на системе постарше. Всё из пакетов Python (Qt, PyTango, numpy, EPICS) - кладём.
-    a.binaries = [b for b in a.binaries if not b[1].startswith(("/usr/lib", "/lib"))]
+    # Исключение - сам Python: у системного (apt) libpython и модули (_ctypes и др.) тоже лежат в /usr/lib,
+    # без них программа не запустится.
+    def is_python(b):
+        return b[2] == "EXTENSION" or b[0].split("/")[-1].startswith("libpython")
+    a.binaries = [b for b in a.binaries if is_python(b) or not b[1].startswith(("/usr/lib", "/lib"))]
 
 pyz = PYZ(a.pure)
 exe = EXE(
